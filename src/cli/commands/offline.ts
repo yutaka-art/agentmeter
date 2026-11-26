@@ -1,0 +1,122 @@
+import { readdir } from 'node:fs/promises';
+import { analyzeCost } from '../../domain/cost/cost-analyzer.js';
+import { summarizeExperiment } from '../../domain/stats/statistics.js';
+import type { ExperimentSummary } from '../../domain/stats/statistics.js';
+import { loadScenario } from '../../infrastructure/workspace/scenario-loader.js';
+import type { CliContext } from '../context.js';
+import { UsageError } from '../context.js';
+import { ExitCode } from '../exit-codes.js';
+import { csv, emitJson, num, pct, progress, table } from '../output.js';
+import { openRepository } from '../wiring.js';
+import { int, outputOptions, parseCommand, selectExperiment, str } from './common.js';
+
+/** `benchmarks [--id B01] [--category bug-fix]` — offline. */
+export async function benchmarksCommand(args: readonly string[], ctx: CliContext): Promise<number> {
+  const values = parseCommand(args, { id: { type: 'string' }, category: { type: 'string' } });
+  const out = outputOptions(values);
+  const ids = (await readdir(ctx.paths.benchmarks)).filter((n) => /^B[0-9]{2}$/.test(n)).sort();
+  const scenarios = [];
+  for (const id of ids) {
+    if (str(values, 'id') !== undefined && str(values, 'id') !== id) continue;
+    const s = await loadScenario(ctx.paths.benchmarks, id);
+    if (str(values, 'category') !== undefined && s.definition.category !== str(values, 'category')) continue;
+    scenarios.push({ ...s.definition, title: s.title, expectedTests: s.expectedTests.length, evaluationTimeoutSeconds: s.evaluationTimeoutSeconds });
+  }
+  if (out.format === 'json') emitJson(ctx.io, { benchmarks: scenarios });
+  else ctx.io.stdout(table(['ID', 'CATEGORY', 'TITLE', 'TESTS', 'TIMEOUT'], scenarios.map((s) => [s.scenarioId, s.category, s.title, String(s.expectedTests), `${s.timeoutSeconds}s`])));
+  return ExitCode.Success;
+}
+
+/** `results [--limit N]` — offline, includes incomplete experiments. */
+export async function resultsCommand(args: readonly string[], ctx: CliContext): Promise<number> {
+  const values = parseCommand(args, { limit: { type: 'string' } });
+  const out = outputOptions(values);
+  const repo = await openRepository(ctx, str(values, 'results-dir'));
+  const { experiments, invalid } = await repo.list();
+  const limited = experiments.slice(0, int(values, 'limit', 10, 1, 1000));
+  if (out.format === 'json') emitJson(ctx.io, { experiments: limited, invalid });
+  else {
+    ctx.io.stdout(table(['EXPERIMENT', 'STATUS', 'ORIGIN', 'TRIALS', 'CREATED'], limited.map((e) => [e.experimentId, e.status, e.origin, String(e.trialCount), e.createdAt])));
+    if (invalid.length > 0) ctx.io.stderr(`${invalid.length} unreadable result directories: ${invalid.join(', ')}\n`);
+  }
+  return ExitCode.Success;
+}
+
+async function loadAndAnalyze(values: Record<string, unknown>, ctx: CliContext): Promise<{ summary: ExperimentSummary | null; issues: readonly { code: string; path: string; message: string }[]; experimentId: string }> {
+  const repo = await openRepository(ctx, str(values, 'results-dir'));
+  const experimentId = selectExperiment(values, (await repo.list()).experiments);
+  const loaded = await repo.load(experimentId);
+  if (loaded.issues.length > 0) return { summary: null, issues: loaded.issues, experimentId };
+  const generatedAt = ctx.now();
+  const cost = analyzeCost(loaded.records, generatedAt);
+  const summary = summarizeExperiment(loaded.records, generatedAt, cost);
+  await repo.writeCostAnalysis(cost);
+  await repo.writeSummary(summary);
+  return { summary, issues: [], experimentId };
+}
+
+export function renderSummaryText(summary: ExperimentSummary): string {
+  const head = `Experiment ${summary.experimentId} (${summary.status}, origin ${summary.origin})\n`;
+  const rows = summary.configurations.map((c) => [
+    c.modelId,
+    `${c.counts.attempted}/${c.counts.planned}`,
+    String(c.counts.eligible),
+    String(c.counts.passed),
+    String(c.counts.failed),
+    String(c.counts.excluded + c.counts.unverified),
+    pct(c.rates.success),
+    num(c.distributions.agentMs.median),
+    c.cost?.reportedTotal ?? '-',
+    c.cost?.costPerSuccess?.quotient ?? '-',
+  ]);
+  return (
+    head +
+    table(['MODEL', 'ATTEMPTED', 'ELIGIBLE', 'PASSED', 'FAILED', 'EXCL/UNVER', 'SUCCESS', 'AGENT_MS_MEDIAN', 'COST_NANO_AIU', 'COST_PER_SUCCESS'], rows) +
+    'Rates use eligible trials; costs include every attempted trial (failed and excluded). No ranking is implied.\n'
+  );
+}
+
+/** `analyze --latest | --experiment ID` — offline; writes analysis/cost-analysis.json and summary.json. */
+export async function analyzeCommand(args: readonly string[], ctx: CliContext): Promise<number> {
+  const values = parseCommand(args, { latest: { type: 'boolean' }, experiment: { type: 'string' } });
+  const out = outputOptions(values);
+  const { summary, issues, experimentId } = await loadAndAnalyze(values, ctx);
+  if (summary === null) {
+    if (out.format === 'json') emitJson(ctx.io, { experimentId, issues });
+    else ctx.io.stderr(`experiment ${experimentId} failed validation:\n${issues.map((i) => `  ${i.code} ${i.path}: ${i.message}`).join('\n')}\n`);
+    return ExitCode.Unverified;
+  }
+  if (out.format === 'json') emitJson(ctx.io, summary);
+  else ctx.io.stdout(renderSummaryText(summary));
+  progress(ctx.io, out, `analysis written to ${experimentId}/analysis/`);
+  return ExitCode.Success;
+}
+
+/** `report --latest|--experiment ID --report-format json|csv` — offline. HTML arrives in STEP 05-11. */
+export async function reportCommand(args: readonly string[], ctx: CliContext): Promise<number> {
+  const values = parseCommand(args, { latest: { type: 'boolean' }, experiment: { type: 'string' }, 'report-format': { type: 'string' }, shareable: { type: 'boolean' }, open: { type: 'boolean' } });
+  const out = outputOptions(values);
+  const format = str(values, 'report-format') ?? 'html';
+  if (!['json', 'csv', 'html'].includes(format)) throw new UsageError('--report-format must be html, json or csv');
+  if (format === 'html') throw new UsageError('HTML reports are not implemented in this version (STEP 05-11); use --report-format json or csv');
+  if (values.open === true) throw new UsageError('--open applies to HTML reports only');
+  const { summary, issues, experimentId } = await loadAndAnalyze(values, ctx);
+  if (summary === null) {
+    ctx.io.stderr(`experiment ${experimentId} failed validation (${issues.length} issues); run analyze for details\n`);
+    return ExitCode.Unverified;
+  }
+  if (format === 'json') {
+    emitJson(ctx.io, summary);
+    return ExitCode.Success;
+  }
+  const text = csv(
+    ['trialId', 'sequence', 'round', 'configurationId', 'modelRequested', 'modelsObserved', 'displayStatus', 'eligibility', 'agentMs', 'reportedCostNanoAiu'],
+    summary.runs.map((r) => [r.trialId, r.sequence, r.round, r.configurationId, r.modelRequested, r.modelsObserved.join(' '), r.displayStatus, r.eligibility, r.agentMs, r.reportedCost]),
+  );
+  const repo = await openRepository(ctx, str(values, 'results-dir'));
+  await repo.writeReport(experimentId, 'summary.csv', text);
+  if (out.format === 'json') emitJson(ctx.io, { experimentId, written: `${experimentId}/reports/summary.csv` });
+  else ctx.io.stdout(text);
+  progress(ctx.io, out, `report written to ${experimentId}/reports/summary.csv`);
+  return ExitCode.Success;
+}

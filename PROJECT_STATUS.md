@@ -1,4 +1,4 @@
-# Project Status — 2026-11-26（STEP 05-09 更新）
+# Project Status — 2026-11-26（STEP 05-10 更新）
 
 | Phase / STEP | 状態 | 根拠・制約 |
 |---|---|---|
@@ -14,7 +14,8 @@
 | 05-07 Persistence / PoC Import | 完了（Owner承認 2026-11-26） | ファイル result store（原子的・不変・安全パス・検証）、Engine の逐次保存。詳細 docs/development/persistence-decisions.md |
 | 05-08 Cost Analyzer | 実装完了 / Ownerレビュー待ち | reported / recalculated 分離、empirical-normal-v1（per call、BigInt）、照合、coverage、cost per success。詳細 docs/development/cost-decisions.md |
 | 05-09 Statistics | 実装完了 / Ownerレビュー待ち | 件数・率・coverage・分布・表示状態、summary schema。詳細 docs/development/stats-decisions.md |
-| 05-10〜17 | 未着手 | 実装計画参照 |
+| 05-10 CLI | 実装完了 / Ownerレビュー待ち | 全 P0 コマンド（report は json / csv、HTML は 05-11）、exit code、--accept-risk、非表示 PAT 入力。詳細 docs/development/cli-decisions.md |
+| 05-11〜17 | 未着手 | 実装計画参照 |
 
 ## GOの範囲
 技術成立性：Docker Linux amd64、SDK起動、明示PATによる認証、30モデル取得、1回の固定モデル推論、独立評価の基本例、cgroup制限、強制停止。実際に本体が実装済みという意味ではない。Agent Workerの外部通信がbridgeだったため、allowlistは未検証。Evaluatorは単純な候補2件であり悪意ある出力偽装対策は未検証。
