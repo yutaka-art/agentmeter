@@ -1,4 +1,4 @@
-# Project Status — 2026-11-26（STEP 05-06b 更新）
+# Project Status — 2026-11-26（STEP 05-06 完了）
 
 | Phase / STEP | 状態 | 根拠・制約 |
 |---|---|---|
@@ -10,7 +10,7 @@
 | 05-03 Domain / Schema | 完了（Owner承認 2026-11-26） | canonical 型、JSON Schema 2020-12 ×8 + common、Ajv strict validator、意味検証。test 74件（Node 24）。詳細 docs/development/schema-decisions.md |
 | 05-04 Adapter | 完了（Owner承認 2026-11-26） | ports、mock adapter（12 behaviours）、contract test、Copilot mapping（証跡ベース、SDK 未導入）、diagnostics、redaction。test 111件（Node 24）。詳細 docs/development/adapter-decisions.md |
 | 05-05 Execution Guard | a〜d 完了、実 PAT live check 成功（2026-11-26 Owner 実行） | 05-05d：internal network + 自作 allowlist proxy、迂回テスト全拒否、実 Docker 29件 PASS。05-05c：Agent Worker イメージ（CA + SDK 2.0.1）、stdin のみの認証情報受け渡しと残存 0 を実測。05-05b：検証済み bundle 転送、fd 3 結果経路・nonce・期待テスト照合による独立評価、実 Docker 9件 PASS。05-05a：hardened docker run、Host watchdog（kill→inspect→rm→不在確認、不能なら halted）、実 Docker 8件 PASS。詳細 docs/development/guard-decisions.md。live coding は d まで不可 |
-| 05-06 Engine / B01 | a・b・c 実装完了 / live B01 は Owner 実行待ち | B01 シナリオ + 校正、不変 plan、Engine（mock end-to-end、実 evaluator end-to-end）。詳細 docs/development/engine-decisions.md |
+| 05-06 Engine / B01 | 完了 / Ownerレビュー待ち（live B01 PASSED 12/12、2026-11-26） | B01 シナリオ + 校正、不変 plan、Engine（mock end-to-end、実 evaluator end-to-end）。詳細 docs/development/engine-decisions.md |
 | 05-07〜17 | 未着手 | 実装計画参照 |
 
 ## GOの範囲
@@ -83,3 +83,8 @@ STDIO環境変数設定で成功したが実際のtransport確認未実施。CA�
 ## STEP 05-06c 結果（2026-11-26）
 - 追加：`sandbox/agent-worker/coding.mjs` と worker の coding / coding-selftest モード、`src/infrastructure/copilot/copilot-adapter.ts`、`src/infrastructure/workspace/in-memory-workspace.ts`、`scripts/live-b01.mjs`。
 - 実測：unit 183件（pass 182 / skip 1）、実 Docker 34件 pass。live coding は未実施（Owner 同意・実行待ち）。
+
+## Live B01（2026-11-26、Owner 実行 6回）
+- 6回目で `gpt-6.2-sol` が Execution Guard 下で B01 を PASSED 12/12（apply_patch で src/tasks.mjs のみ変更、denied / proxy deny なし、1548150000 Nano AIU）。
+- 1〜5回目は AgentMeter 側の構成問題の修正過程（比較データに含めない）。詳細 docs/evidence/live-b01-2026-11-26.md。
+- 次：05-07 Persistence / PoC Import（Owner 承認後）。
