@@ -4,7 +4,7 @@
 // Output: exactly one JSON line of sanitized facts on stdout.
 import { readFileSync, readdirSync, lstatSync, existsSync, symlinkSync, linkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { AVAILABLE_TOOLS, EXCLUDED_TOOLS, WORKSPACE, decidePermission, exportWorkspace, writeWorkspace } from './coding.mjs';
+import { EXCLUDED_TOOLS, WORKSPACE, selectFileTools, decidePermission, exportWorkspace, writeWorkspace } from './coding.mjs';
 
 const started = Date.now();
 const facts = { protocol: 'agentmeter.worker-probe/1', checks: {}, residual: {} };
@@ -204,11 +204,22 @@ async function coding(sdk, token, request) {
   let session;
   try {
     await withTimeout(client.start(), 30_000, 'start');
+    let builtin = [];
+    try {
+      const list = await withTimeout(client.rpc.tools.list({ model: request.model }), 30_000, 'tools.list');
+      builtin = (list.tools || []).map((t) => t.name).filter((n) => typeof n === 'string' && TOOL_NAME.test(n));
+    } catch {
+      builtin = [];
+    }
+    const availableTools = selectFileTools(builtin);
+    result.builtinTools = builtin;
+    result.availableTools = availableTools;
+    result.events.push({ at: new Date().toISOString(), type: 'agentmeter.tools', data: { builtinTools: builtin, availableTools } });
     session = await withTimeout(
       client.createSession({
         model: request.model,
         workingDirectory: WORKSPACE,
-        tools: { availableTools: AVAILABLE_TOOLS, excludedTools: EXCLUDED_TOOLS },
+        tools: { availableTools, excludedTools: EXCLUDED_TOOLS },
         state: { memory: { enabled: false }, enableCrossSessionStore: false },
         permissions: {
           onRequest: (permissionRequest) => {

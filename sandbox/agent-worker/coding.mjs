@@ -12,9 +12,18 @@ import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFil
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 
 export const WORKSPACE = '/tmp/workspace';
-// mode "empty" requires an explicit opt-in. File tools only (names from the SDK 2.0.1 runtime's
-// bundled agent definitions and docs: view / grep / glob / edit). No `create`, no shell.
-export const AVAILABLE_TOOLS = ['builtin:view', 'builtin:grep', 'builtin:glob', 'builtin:edit'];
+// mode "empty" requires an explicit opt-in. Only file tools are enabled. Built-in tool names are
+// model-specific (live B01 run 3: gpt models expose `rg` instead of `grep`, and may use
+// `apply_patch` for edits), so the worker asks the runtime (`tools.list({ model })`) and enables
+// the intersection with this list. Writes are still gated by the permission handler.
+export const FILE_TOOL_NAMES = ['view', 'glob', 'grep', 'rg', 'edit', 'apply_patch', 'str_replace_editor'];
+export const AVAILABLE_TOOLS = FILE_TOOL_NAMES.map((n) => `builtin:${n}`);
+
+/** Chooses the enabled tools from the runtime's built-in list (falls back to the static list). */
+export function selectFileTools(builtinNames) {
+  if (!Array.isArray(builtinNames) || builtinNames.length === 0) return AVAILABLE_TOOLS;
+  return builtinNames.filter((n) => FILE_TOOL_NAMES.includes(n)).map((n) => `builtin:${n}`);
+}
 export const EXCLUDED_TOOLS = ['builtin:bash', 'builtin:powershell', 'builtin:web_fetch', 'builtin:create', 'mcp:*'];
 const SAFE_SEGMENT = /^[A-Za-z0-9_-](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?$/;
 const MAX_EXPORT_BYTES = 2 * 1024 * 1024;

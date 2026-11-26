@@ -264,6 +264,12 @@ class CopilotSession implements AgentSession {
 
   #emit(event: WorkerEvent): void {
     const occurredAt = typeof event.at === 'string' && /Z$/.test(event.at) ? event.at : null;
+    if (event.type === 'agentmeter.tools') {
+      const names = (v: unknown) => (Array.isArray(v) ? v.filter((n): n is string => typeof n === 'string' && /^[A-Za-z0-9_.:*-]{1,80}$/.test(n)) : []);
+      const data = event.data ?? {};
+      this.#emitRaw({ type: 'session.started', source: 'harness', occurredAt, correlationId: null, payload: { builtinTools: names(data.builtinTools), availableTools: names(data.availableTools) } });
+      return;
+    }
     if (event.type === 'agentmeter.permission') {
       const data = event.data ?? {};
       const safe = (v: unknown) => (typeof v === 'string' && /^[A-Za-z0-9._/-]{1,255}$/.test(v) ? v : null);
