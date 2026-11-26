@@ -31,8 +31,42 @@ isolation-policy.md、threat-model.md、Spike 証跡（isolation-spike-results.m
 | ローカルにない image → pull せず失敗、残骸なし | PASS |
 | テスト後の管理コンテナ残存 0 | PASS |
 
+## 05-05b Evaluator Worker と候補の転送
+
+| # | 判断 | 理由 | 状態 |
+|---|---|---|---|
+| G-12 | 候補・テストはマウントせず、検証済みのメモリ上 bundle（path + bytes）として stdin で evaluator に渡す | link / device / traversal を転送経路に持ち込めない | 提案 |
+| G-13 | bundle 検証：安全相対パス、大文字小文字を無視した重複禁止、件数 200 / 1ファイル 1MiB / 合計 2MiB | AT 3、資源制限 | 提案 |
+| G-14 | baseline との比較で許可パス外の追加・削除・変更を `unauthorized` として検出（評価しない） | AT 5 | 提案 |
+| G-15 | Host FS 読み取りは lstat で symlink / junction / hardlink(nlink>1) / 特殊ファイル / 不正名を拒否、open 後に ino・dev・size を再確認（POSIX は O_NOFOLLOW） | AT 4、TOCTOU 緩和 | 提案 |
+| G-16 | 信頼 harness（`sandbox/evaluator/harness.cjs`）は stdin で送り、candidate → テストの順に書き込む。candidate とテストのパス重複は起動前に拒否 | harness 改ざん（AT 9）、テスト上書き防止 | 提案 |
+| G-17 | テストは `node --test` の子 orchestrator で実行。結果は custom reporter が fd 3（orchestrator だけが持つ pipe）へ書き、テストファイルのプロセス（候補コード）は fd 3 を持たない。子の stdout / stderr は破棄 | 出力偽装（AT 10）対策 | 提案 |
+| G-18 | harness は host nonce（ディスク・argv・子の env に置かない）付きの JSON 1行だけを出力。Host は 1行・既知キーのみ・protocol・nonce を厳密検証 | spoof / malformed 拒否 | 提案 |
+| G-19 | 合否は Host が scenario の期待テスト名と照合：全件ちょうど1回 passed で exit 0 のときだけ passed。欠落（早期終了）・余分・重複・skip・runner 非0は error、失敗は failed | 「stdout の PASS で合格させない」 | 提案 |
+| G-20 | timeout / 起動失敗 / 非0終了 / 出力過大 / 削除未確認はすべて evaluation error | fail closed | 提案 |
+| G-21 | npm `files` に `sandbox` を追加（private のまま） | 配布物に信頼 harness が必要 | 提案 |
+
+### 05-05b 実測（2026-11-26、同環境）
+| 項目 | 結果 |
+|---|---|
+| 正答 candidate → passed（2/2）、誤答 → failed（1/2） | PASS |
+| 誤答 + 偽の結果行を stdout と `/proc/1/fd/1` へ出力 → failed（偽装は届かず） | PASS |
+| 誤答 + fd 3 へ偽の reporter イベント → failed | PASS |
+| import 時の `process.exit(0)`（早期終了）→ error（結果欠落） | PASS |
+| 無限ループ → deadline で error、コンテナ削除確認 | PASS |
+| harness / orchestrator の kill 試行 → passed にならない（error: 結果欠落） | PASS |
+| candidate がテストパスと重複 → コンテナ起動前に error | PASS |
+| evaluator 内で DNS・外部 TCP 不可、NIC は lo のみ、認証系 env・socket・Copilot ディレクトリなし（AT 7 / 8） | PASS |
+| Windows host：junction・hardlink を拒否 | PASS |
+| Windows host：file symlink は作成権限がなく**未検証**（skip） | 未検証 |
+
 ### 未検証・残存（05-05a 範囲）
 - Linux / macOS ホスト、Docker Engine 単体（Desktop 以外）。
 - Ctrl+C 時の CLI レベル処理（05-10 で SIGINT → abort へ接続）。
 - Docker daemon 自体の停止・応答なし時の挙動（inspect タイムアウトで halted になることは unit test のみ）。
 - 子プロセスによる timeout 偽装、fork bomb の長時間挙動（05-15 Security / E2E）。
+
+### 未検証・残存（05-05b 範囲）
+- 同一プロセス内での node:test / reporter の monkeypatch による偽装は原理的に排除できない（期待テスト名の照合と exit code で緩和）。悪意ある候補への耐性は 05-14 / 05-15 で mutation とあわせて再評価する。
+- `/proc` 経由の親プロセス読み取りの可否は kernel（Docker Desktop の yama 設定）依存。今回の実測では偽装は届かなかったが、他環境では未検証。
+- Agent 側 workspace からの export（05-05c / 05-06）は未実装。今回は host 上の bundle を入力とした。
