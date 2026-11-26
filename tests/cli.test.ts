@@ -97,7 +97,13 @@ describe('offline commands', () => {
     const csvText = await readFile(join(results, 'exp-cli-001', 'reports', 'summary.csv'), 'utf8');
     assert.match(csvText, /^trialId,sequence,round/);
     assert.equal(csvText.split('\r\n').filter(Boolean).length, 5);
-    assert.equal((await invoke(['report', '--latest', '--report-format', 'html'])).code, ExitCode.InvalidConfiguration);
+    const htmlRun = await invoke(['report', '--latest', '--shareable']);
+    assert.equal(htmlRun.code, 0, htmlRun.stderr);
+    const html = await readFile(join(results, 'exp-cli-001', 'reports', 'report.html'), 'utf8');
+    assert.match(html, /default-src 'none'/);
+    assert.match(html, /"shareable":true/);
+    assert.equal((await invoke(['report', '--latest', '--report-format', 'pdf'])).code, ExitCode.InvalidConfiguration);
+    assert.equal((await invoke(['report', '--latest', '--report-format', 'csv', '--open'])).code, ExitCode.InvalidConfiguration);
     assert.equal((await invoke(['analyze'])).code, ExitCode.InvalidConfiguration, 'needs --latest or --experiment');
     assert.equal((await invoke(['analyze', '--experiment', '../x'])).code, ExitCode.Infrastructure);
   });

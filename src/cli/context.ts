@@ -11,6 +11,7 @@ export interface CliPaths {
   readonly benchmarks: string;
   readonly schemas: string;
   readonly sandbox: string;
+  readonly templates: string;
 }
 
 export interface CliContext {
@@ -24,7 +25,7 @@ export interface CliContext {
 }
 
 export function pathsFromRoot(root: string): CliPaths {
-  return { root, benchmarks: resolve(root, 'benchmarks'), schemas: resolve(root, 'schemas'), sandbox: resolve(root, 'sandbox') };
+  return { root, benchmarks: resolve(root, 'benchmarks'), schemas: resolve(root, 'schemas'), sandbox: resolve(root, 'sandbox'), templates: resolve(root, 'templates') };
 }
 
 /** Thrown by commands for user / configuration errors (exit 2). */

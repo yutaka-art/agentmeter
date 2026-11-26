@@ -1,0 +1,17 @@
+# STEP 05-11 HTML report — 実装上の判断（提案、正式ADR採番なし）
+
+dashboard-design.md（ADR 090〜099 の範囲）に基づく。
+
+| # | 判断 | 理由 | 状態 |
+|---|---|---|---|
+| H-1 | 1 ファイルの HTML（`reports/report.html`）。CSS とスクリプトは `templates/dashboard/{styles.css, app.js}` から埋め込み、外部 CDN・フォント・画像・通信なし | single-file offline | 提案 |
+| H-2 | CSP（meta）：`default-src 'none'`、スクリプトは埋め込み本文の sha256 のみ許可、`connect-src / img-src / font-src / form-action / base-uri 'none'`、スタイルは inline のみ。`frame-ancestors` は meta では効かないため指定しない | 「CSP で network 禁止」 | 提案 |
+| H-3 | データは `<script type="application/json">` に `<` `>` `&` U+2028 / U+2029 をエスケープして埋め込み、描画は textContent / createElement のみ（HTML を解釈する API を使わない） | XSS 対策（AT 15） | 提案 |
+| H-4 | 7 画面：Overview、Benchmark Comparison、Cost Analysis、Cache Analysis、Agent Profiler、Model Catalog、Trial Details。テーマ切替、キーボード操作（ボタン）、色に依存しない表示（数値・文字を併記） | 設計の画面一覧 | 提案 |
+| H-5 | view model は canonical + analysis（cost / summary）からのみ作成。ブラウザで料金を再計算しない | 「ブラウザで料金再計算しない」 | 提案 |
+| H-6 | key findings は決定論的な定型文（試行数、構成ごとの passed / eligible、費用 coverage、再計算の一致数、注意書き）。順位付け・因果の断定・LLM による解釈なし | 設計どおり | 提案 |
+| H-7 | `--shareable`：環境情報、理由文（raw error 相当）、session / correlation id、event payload を含めない。プロンプト・ソース・diff・ローカルパスは通常モードでも含めない | allowlist 方式 | 提案 |
+| H-8 | `--open` は明示指定時のみ既定アプリで開く（shell を使わず引数で渡す）。自動起動はしない | 「browser 自動起動なし」 | 提案 |
+| H-9 | P1 の waterfall / simulation / timeline / 複数実験比較 / 画像出力、P2 の Pareto / advisor は未実装 | 範囲外 | 提案 |
+
+実測：unit 216件（pass 215 / skip 1）、実 Docker 36件 pass。Chromium（Playwright）で mock 実験のレポートを表示し、スクリプトが CSP 下で動作し 7 画面が描画されることを確認（コンソールエラーは meta の frame-ancestors 警告のみ → 削除済み）。

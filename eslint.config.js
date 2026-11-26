@@ -105,6 +105,11 @@ export default tseslint.config(
     rules: { 'no-useless-assignment': 'off' },
   },
   {
+    // Browser script embedded in the offline report.
+    files: ['templates/**/*.js'],
+    languageOptions: { sourceType: 'script', globals: { document: 'readonly' } },
+  },
+  {
     files: ['**/*.cjs'],
     languageOptions: {
       sourceType: 'commonjs',

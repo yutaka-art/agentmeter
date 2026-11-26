@@ -3,6 +3,12 @@ import { analyzeCost } from '../../domain/cost/cost-analyzer.js';
 import { summarizeExperiment } from '../../domain/stats/statistics.js';
 import type { ExperimentSummary } from '../../domain/stats/statistics.js';
 import { loadScenario } from '../../infrastructure/workspace/scenario-loader.js';
+import { buildViewModel } from '../../infrastructure/reporting/view-model.js';
+import { loadDashboardAssets, renderHtmlReport } from '../../infrastructure/reporting/html-report.js';
+import type { CostAnalysis } from '../../domain/cost/cost-analyzer.js';
+import type { ExperimentRecords } from '../../domain/benchmark/consistency.js';
+import { spawn } from 'node:child_process';
+import { join, resolve } from 'node:path';
 import type { CliContext } from '../context.js';
 import { UsageError } from '../context.js';
 import { ExitCode } from '../exit-codes.js';
@@ -42,17 +48,20 @@ export async function resultsCommand(args: readonly string[], ctx: CliContext): 
   return ExitCode.Success;
 }
 
-async function loadAndAnalyze(values: Record<string, unknown>, ctx: CliContext): Promise<{ summary: ExperimentSummary | null; issues: readonly { code: string; path: string; message: string }[]; experimentId: string }> {
+async function loadAndAnalyze(
+  values: Record<string, unknown>,
+  ctx: CliContext,
+): Promise<{ summary: ExperimentSummary | null; cost: CostAnalysis | null; records: ExperimentRecords | null; issues: readonly { code: string; path: string; message: string }[]; experimentId: string }> {
   const repo = await openRepository(ctx, str(values, 'results-dir'));
   const experimentId = selectExperiment(values, (await repo.list()).experiments);
   const loaded = await repo.load(experimentId);
-  if (loaded.issues.length > 0) return { summary: null, issues: loaded.issues, experimentId };
+  if (loaded.issues.length > 0) return { summary: null, cost: null, records: null, issues: loaded.issues, experimentId };
   const generatedAt = ctx.now();
   const cost = analyzeCost(loaded.records, generatedAt);
   const summary = summarizeExperiment(loaded.records, generatedAt, cost);
   await repo.writeCostAnalysis(cost);
   await repo.writeSummary(summary);
-  return { summary, issues: [], experimentId };
+  return { summary, cost, records: loaded.records, issues: [], experimentId };
 }
 
 export function renderSummaryText(summary: ExperimentSummary): string {
@@ -92,21 +101,38 @@ export async function analyzeCommand(args: readonly string[], ctx: CliContext): 
   return ExitCode.Success;
 }
 
-/** `report --latest|--experiment ID --report-format json|csv` — offline. HTML arrives in STEP 05-11. */
+function openFile(path: string): void {
+  // Only on explicit --open. No shell: the path is passed as a single argument.
+  const [command, args] = process.platform === 'win32' ? ['explorer.exe', [path]] : process.platform === 'darwin' ? ['open', [path]] : ['xdg-open', [path]];
+  spawn(command, args, { detached: true, stdio: 'ignore', shell: false, windowsHide: true }).unref();
+}
+
+/** `report --latest|--experiment ID [--report-format html|json|csv] [--shareable] [--open]` — offline. */
 export async function reportCommand(args: readonly string[], ctx: CliContext): Promise<number> {
   const values = parseCommand(args, { latest: { type: 'boolean' }, experiment: { type: 'string' }, 'report-format': { type: 'string' }, shareable: { type: 'boolean' }, open: { type: 'boolean' } });
   const out = outputOptions(values);
   const format = str(values, 'report-format') ?? 'html';
   if (!['json', 'csv', 'html'].includes(format)) throw new UsageError('--report-format must be html, json or csv');
-  if (format === 'html') throw new UsageError('HTML reports are not implemented in this version (STEP 05-11); use --report-format json or csv');
-  if (values.open === true) throw new UsageError('--open applies to HTML reports only');
-  const { summary, issues, experimentId } = await loadAndAnalyze(values, ctx);
+  if (values.open === true && format !== 'html') throw new UsageError('--open applies to HTML reports only');
+  const { summary, cost, records, issues, experimentId } = await loadAndAnalyze(values, ctx);
   if (summary === null) {
     ctx.io.stderr(`experiment ${experimentId} failed validation (${issues.length} issues); run analyze for details\n`);
     return ExitCode.Unverified;
   }
   if (format === 'json') {
     emitJson(ctx.io, summary);
+    return ExitCode.Success;
+  }
+  if (format === 'html') {
+    if (cost === null || records === null) throw new UsageError('analysis unavailable');
+    const model = buildViewModel(records, summary, cost, { shareable: values.shareable === true, generatedAt: ctx.now() });
+    const html = renderHtmlReport(model, await loadDashboardAssets(ctx.paths.templates));
+    const repo = await openRepository(ctx, str(values, 'results-dir'));
+    await repo.writeReport(experimentId, 'report.html', html);
+    const written = join(resolve(ctx.cwd, str(values, 'results-dir') ?? 'agentmeter-results'), experimentId, 'reports', 'report.html');
+    if (out.format === 'json') emitJson(ctx.io, { experimentId, written: `${experimentId}/reports/report.html`, shareable: values.shareable === true });
+    else ctx.io.stdout(`${written}\n`);
+    if (values.open === true) openFile(written);
     return ExitCode.Success;
   }
   const text = csv(

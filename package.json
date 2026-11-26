@@ -12,7 +12,8 @@
     "dist",
     "benchmarks",
     "schemas",
-    "sandbox"
+    "sandbox",
+    "templates"
   ],
   "engines": {
     "node": "^22.13.0 || ^24.0.0"

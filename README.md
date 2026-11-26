@@ -12,7 +12,8 @@ AgentMeter は、GitHub Copilot の複数モデルを同一条件で実測し、
 - `agentmeter doctor [--adapter mock|copilot]`：Node・Docker・隔離用イメージ・残存コンテナ・Worker の証明書と SDK 起動を確認。
 - `agentmeter run|compare --benchmark B01 --model <id> --accept-risk`：Copilot を Execution Guard（内部ネットワーク + allowlist proxy、非 root / read-only、workspace 限定の権限、独立 evaluator）の下で実行し、結果を `agentmeter-results/` に保存。PAT は非表示プロンプトでのみ入力。
 - `--adapter mock` と `--plan-only` で、推論なしに計画・パイプラインを確認可能。
-- HTML ダッシュボード（STEP 05-11）と B02〜B04 は未実装。一般公開は未承認。
+- `agentmeter report --latest [--shareable]`：1 ファイルのオフライン HTML レポート（7 画面、通信なし）。
+- B02〜B04 は未実装。一般公開は未承認。
 
 ### 開発（Node 22 / 24）
 ```sh
