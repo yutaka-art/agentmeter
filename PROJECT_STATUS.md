@@ -1,0 +1,34 @@
+# Project Status — 2026-11-26（STEP 05-02 更新）
+
+| Phase / STEP | 状態 | 根拠・制約 |
+|---|---|---|
+| 01〜02 構想・要件 | 承認済み | 原文未取得、方針は復元済み |
+| 03 Technical PoC v0.1.0 | 完了 | 2 smoke、10 coding PASSED（原始データ一部未取得） |
+| 04 System Design | 11/11 承認済み | ADR候補001〜120、12 Epic、17 STEP |
+| 05-01 Isolation Technical Spike | 9/9 完了（8実行＋最終判定） | Owner GO承認、一般公開は未承認 |
+| 05-02 Project Bootstrap | 実装・検証完了 / Ownerレビュー待ち | v0.2.0基盤。Node 24.14.1 (Windows) で npm ci/typecheck/lint/test 28件/build 成功。Node 22・Linux/macOS 未検証。詳細 docs/development/bootstrap-decisions.md |
+| 05-03〜17 | 未着手 | 実装計画参照。05-03 は Owner 承認後に開始 |
+
+## GOの範囲
+技術成立性：Docker Linux amd64、SDK起動、明示PATによる認証、30モデル取得、1回の固定モデル推論、独立評価の基本例、cgroup制限、強制停止。実際に本体が実装済みという意味ではない。Agent Workerの外部通信がbridgeだったため、allowlistは未検証。Evaluatorは単純な候補2件であり悪意ある出力偽装対策は未検証。
+
+## 最優先残存課題
+| 課題 | 対応 |
+|---|---|
+| Egress | proxy/allowlist、DNS・直接通信・IPv6・host/metadata等の迂回を検証。live coding前必須 |
+| Coding Agent | OSレベルのwrite制限、SDK tool deny、生成コード非実行、秘密の隔離 |
+| Transfer | パス・ファイル種類・サイズ・hash検証、停止確認後の転送 |
+| Evaluator integrity | ホスト側評価、strict protocol、spoof/malformed/early exit対策、隠し条件の管理 |
+| Credentials | 漏洩/残存検証、PAT最小権限、期限、削除、ログsanitization |
+| Resource abuse | 枯渇時の停止、出力量制限、異常終了・Ctrl+C、孤児コンテナ |
+| Platform | Windows Docker Desktopのみ実測。Linux/macOS等は対応宣言前に検証 |
+| Provenance | 元のADR/IMP個別原文、PoC最終ソース/全raw結果、npm名とライセンス確認 |
+
+STDIO環境変数設定で成功したが実際のtransport確認未実施。CA導入後のinprocess再検証未実施。Spikeで得た実装候補はバックログに反映。P0 security release gateは一切免除しない。
+
+## STEP 05-02 結果（2026-11-26）
+- 実装先：`C:\Project\GitHub\_Originalgentmeter`（ローカル git、remote なし、未 push、`private: true`）。
+- 実施：承認済み layout、strict TS ESM、ESLint（レイヤ境界ルール付き）、node:test、lockfile、最小 CLI（help/version、未実装コマンドは exit 2）。
+- 実測：Node v24.14.1 / npm 11.11.0 / Windows 11 で `npm ci` → `npm run check` 成功、compiled CLI の exit 0/2 を確認、`npm pack --dry-run` は dist/LICENSE/README/package.json のみ。
+- 未検証：Node 22、Linux/macOS。未実装：SDK adapter、schemas、guard、live benchmark、dashboard。
+- Owner確認済み：LICENSE 権利者 yutaka-art、未実装コマンドの exit code 2、dev 依存の npm audit moderate 8件は配布外として了承（11/30以降に更新提案）。

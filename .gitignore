@@ -1,0 +1,29 @@
+# dependencies / build output
+node_modules/
+dist/
+.test-dist/
+coverage/
+*.tsbuildinfo
+*.tgz
+
+# benchmark results and PoC/Spike data (never commit or publish)
+agentmeter-results/
+results/
+reference/
+*.zip
+
+# secrets / local config
+.env
+.env.*
+*.pem
+*.key
+.npmrc.local
+.copilot/
+
+# logs / OS / editor
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
