@@ -9,6 +9,7 @@
 | [log-02.md](log-02.md) | typecheck/models/compare | 添付ログ（マスク済み） |
 | [log-03.md](log-03.md) | SDK API探索 | 添付ログ（マスク済み） |
 | [log-04.md](log-04.md) | SDK認証/ネットワーク型宣言 | 添付ログ（マスク済み） |
+| [live-check-2026-11-26.md](live-check-2026-11-26.md) | allowlist 下の実 PAT 認証・モデル一覧・smoke（Owner 実行） | Owner 共有の出力（PAT 非表示・非保存） |
 | [original PoC ZIP](../../reference/agentmeter-poc-v0.1.0.zip) | 初版ソース | 取得できた元アーカイブのそのままコピー |
 
 PoC ZIP SHA-256: `4d3dcb9b5183fed5b4d8f966d33bdf37531e6c46e4c625107d6801e97a57d657`。

@@ -104,7 +104,7 @@ isolation-policy.md、threat-model.md、Spike 証跡（isolation-spike-results.m
 | G-28 | トポロジ：試行ごとに `--internal` ネットワーク（agent 用）と egress 用ネットワークを作成。allowlist proxy コンテナだけが両方に接続（internal を先に接続し、そのアドレスにのみ bind）。agent は internal のみ | OS（Docker ネットワーク）境界で強制。SDK の resolveProxy に依存しない | 提案 |
 | G-29 | proxy は自作の小さな Node CONNECT proxy（`sandbox/egress-proxy/proxy.cjs`）を固定 digest の node イメージで実行。新規イメージ・依存なし。非 root、read-only、cap-drop、no-new-privileges、CPU 0.5 / 128MiB / pids 32 | supply chain を増やさない | 提案 |
 | G-30 | proxy ポリシー：CONNECT のみ・443 のみ、IP リテラル拒否、allowlist は完全一致か `*.suffix`（ラベル境界）、proxy 自身が IPv4 で名前解決し private / loopback / link-local / metadata / CGNAT / 予約 / multicast への解決を拒否（DNS rebinding 対策）、ClientHello の SNI が CONNECT host と一致しなければ切断（domain fronting 対策）、平文 HTTP は 405 | AT 21、threat-model の egress bypass | 提案 |
-| G-31 | 既定 allowlist：`api.github.com`、`*.githubcopilot.com`、`copilot-proxy.githubusercontent.com`、`origin-tracker.githubusercontent.com`。公式「Copilot allowlist reference」（docs.github.com、2026-11-26 取得）の API 系のみで、telemetry（collector / copilot-telemetry）、experimentation（exp-tas）、report download、WebSocket（webpubsub）、login / assets / avatars は除外 | telemetry なし、PAT 認証の SDK 利用に必要な最小限を想定。実 PAT での最小構成の確認が必要 | 提案・live 確認待ち |
+| G-31 | 既定 allowlist：`api.github.com`、`*.githubcopilot.com`、`copilot-proxy.githubusercontent.com`、`origin-tracker.githubusercontent.com`。公式「Copilot allowlist reference」（docs.github.com、2026-11-26 取得）の API 系のみで、telemetry（collector / copilot-telemetry）、experimentation（exp-tas）、report download、WebSocket（webpubsub）、login / assets / avatars は除外 | telemetry なし、PAT 認証の SDK 利用に必要な最小限を想定。実 PAT での最小構成の確認が必要 | live 確認済み（2026-11-26、docs/evidence/live-check-2026-11-26.md）。使用ホストは api.github.com と api.individual.githubcopilot.com。プラン差を考え wildcard 維持（提案） |
 | G-32 | proxy は判断ごとに host / port / decision / reason だけを JSON 行で記録（payload なし）。`EgressGateway.decisions()` で回収 | 監査、秘密を記録しない | 提案 |
 | G-33 | Guard：network 指定は agent ロールのみ、名前は `agentmeter-net-*`、実行前に `docker network inspect` で Internal=true かつ管理ラベルを確認。不一致なら起動しない | fail closed | 提案 |
 | G-34 | 後片付け：proxy の kill / rm、2つのネットワークの rm、すべての不在確認。失敗は `stopped:false` | IMP-054 と同じ扱い | 提案 |
@@ -125,13 +125,14 @@ isolation-policy.md、threat-model.md、Spike 証跡（isolation-spike-results.m
 ローカル単体テスト（外部通信なし）：host 照合、ブロック対象アドレス、CONNECT 解析、実 ClientHello からの SNI 抽出、偽 DNS による rebinding 拒否、ヘッダ過大 431。
 
 ### 未検証・残存（05-05d 範囲）
-- 実 PAT による SDK の認証・モデル一覧・推論が allowlist で動くか（最小 allowlist の確定）。SDK runtime が proxy 設定（HTTPS_PROXY 等）に従うかも未確認。
+- ~~実 PAT による SDK の認証・モデル一覧・推論が allowlist で動くか~~ → 2026-11-26 Owner 実行の live check で成立を確認（SDK `network.resolveProxy` 経由、deny なし）。Business / Enterprise プランでの確認は未実施。
 - ECH（Encrypted ClientHello）使用時は outer SNI しか見えない。現在の SDK / Node は ECH を使わない前提。
 - allowlist 内ホストを経由した情報持ち出し（許可先への送信）は原理的に防げない。agent 内で生成コードを実行しない方針と、許可先を GitHub の API に限定することで緩和。
 - Linux / macOS ホスト、Docker Engine 単体、rootless Docker は未検証。
 
 ## 05-05 まとめ
-- a〜d の機構と実測は完了。**live coding の前提条件のうち未確認なのは「実 PAT での認証・推論が allowlist 下で成立すること」**。これは live AI と実 PAT を伴うため、Owner の明示同意を得て別手順で実施する。
+- a〜d の機構と実測は完了。実 PAT での認証・モデル一覧・ツールなし smoke が allowlist 下で成立することも Owner 実行で確認（2026-11-26）。
+- live **coding**（ツールあり・ファイル編集）は、workspace の書込制限・SDK tool deny・成果物 export（05-06）を実装し、mock と校正で確認した後に、改めて Owner 同意を得て実施する。
 
 ## live check の手順（Owner 実行、2026-11-26 準備）
 - `scripts/live-check.mjs --accept-risk [--model <id>] [--no-smoke]`：PAT を非表示プロンプトで入力 → EgressGateway を開く → Agent Worker（live-check モード）を internal network で実行 → 認証状態・モデル一覧・ツールなし smoke 1回 → usage を mapping で変換 → proxy の判断ログと後片付け結果を表示。
