@@ -21,4 +21,18 @@ data-model.md（ADR 058〜067 の範囲）に基づく。
 実測：unit 192件（pass 191 / skip 1）、実 Docker 34件 pass。保存→読込の往復一致、部分結果、上書き拒否、snapshot 参照不一致、改ざん検出、中断された trial、schema 不正、junction 拒否、予約名、保存失敗時の中断を確認。
 
 ## 05-07b PoC 結果の取り込み
-（実装中）
+| # | 判断 | 理由 | 状態 |
+|---|---|---|---|
+| P-13 | 入力は参考 PoC v0.1.0 `src/cli.ts` が書く形式（manifest.json、models.json、`trial-<round>-<sequence>/`）。対象は `run` / `compare`（coding B01）のみ、`smoke` は拒否 | 現存する形式の証跡（参考 ZIP、log-01） | 提案 |
+| P-14 | experimentId は `poc-<元のディレクトリ名を安全化>`、origin `imported-poc`、agentmeterVersion `0.1.0` | 出典の明示 | 提案 |
+| P-15 | plan は PoC のループ順（round ごとにモデル順）から `round-robin`・seed null で再構成、evaluationTimeoutSeconds は PoC の evaluate() の 15 秒 | PoC ソースに記録された条件のみ | 提案 |
+| P-16 | PoC の verdict（Host の TAP 集計判定）は再判定せず、reason に「imported from PoC v0.1.0 … not re-evaluated」と記録。evaluation.json は作らない（protocol / テスト数を捏造しない） | 「旧 TAP 判定だけの合格判定は禁止」は本体の評価に対する規定。取り込みでは出典を明示 | 提案・要確認 |
+| P-17 | 状態の対応：PASSED/FAILED→completed + passed/failed、FAILED かつ evaluation.log なし→policy_violation、TIMEOUT→timeout、ERROR（evaluation.log あり）→evaluation error、ERROR→error、MODEL_MISMATCH→excluded、MODEL_UNVERIFIED→unverified | PoC の分岐（cli.ts runOne）と一致 | 提案 |
+| P-18 | usage は usage.json（getMetrics）を本体の mapping で変換、usage event 数は PoC の usageCalls、tool start は toolCalls、model request 数は unsupported。PoC events の `cost`（倍率）は Nano AIU にしない | A-11 / A-12 と同じ扱い | 提案 |
+| P-19 | 時刻：trial の startedAt は usage.json の sessionStartTime（なければ null）、completedAt は null、agent 時間は PoC の durationMs、api は totalApiDurationMs、その他は not_collected | 記録のない時刻を作らない | 提案 |
+| P-20 | schema の変更：trial `timing.startedAt` を nullable、scenario `hashes.*` を nullable。いずれも imported-poc 以外では null を cross-reference 検証で拒否 | PoC が記録していない値を null で表現するため（S-13 の改訂） | 提案・要確認 |
+| P-21 | scenario の hash：fixture は PoC manifest の fixture ハッシュ表の canonical JSON の sha256、prompt は PoC の promptHash、evaluator / policy は null | 記録された値のみ | 提案 |
+| P-22 | environment.arch は PoC 未記録のため `"unknown"`（警告を出力） | schema 上必須の文字列 | 提案 |
+| P-23 | 取り込みは `scripts/import-poc.mjs <dir>`。読み取りは lstat で link / hardlink / 特殊ファイルを拒否、1ファイル 16MiB 上限 | オフライン、安全な読み取り | 提案 |
+
+実測：unit 197件（pass 196 / skip 1）。log-01 の usage.json / result.json を使った取り込みが schema・consistency を満たし、repository への保存→再読込で issues 0。PoC の原始 JSON（10 coding 試行分）は未回収のため、実データの一括取り込みは原本回収後に実施。

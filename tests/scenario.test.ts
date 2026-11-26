@@ -20,7 +20,7 @@ describe('B01 scenario package', () => {
     assert.deepEqual(s.fixture.map((f) => f.path).sort(), ['README.md', 'src/tasks.mjs', 'tests/public.test.mjs']);
     assert.ok(!s.fixture.some((f) => f.path.startsWith('evaluation/') || f.path.includes('calibration')), 'hidden files must not be in the fixture');
     const { fixture, prompt, evaluator, policy } = s.definition.hashes;
-    for (const hash of [fixture, prompt, evaluator, policy]) assert.match(hash, /^[0-9a-f]{64}$/);
+    for (const hash of [fixture, prompt, evaluator, policy]) assert.match(hash ?? "", /^[0-9a-f]{64}$/);
   });
 
   it('produces a schema-valid scenario snapshot entry', async () => {

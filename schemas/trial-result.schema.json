@@ -62,7 +62,7 @@
     "timing": {
       "type": "object",
       "properties": {
-        "startedAt": { "$ref": "common.schema.json#/$defs/dateTime" },
+        "startedAt": { "$ref": "common.schema.json#/$defs/nullableDateTime" },
         "completedAt": { "$ref": "common.schema.json#/$defs/nullableDateTime" },
         "durationsMs": {
           "type": "object",

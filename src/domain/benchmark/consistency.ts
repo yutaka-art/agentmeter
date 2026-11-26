@@ -188,6 +188,19 @@ export function checkExperimentConsistency(records: ExperimentRecords): Validati
 
   issues.push(...checkPlan(records.plan).map((found) => ({ ...found, path: `/plan${found.path}` })));
 
+  if (records.manifest.origin !== 'imported-poc') {
+    records.scenarios.scenarios.forEach((scenario, index) => {
+      if (Object.values(scenario.hashes).some((hash) => hash === null)) {
+        issues.push(issue('missing_scenario_hash', `/scenarios/scenarios/${index}/hashes`, 'scenario hashes may be null only for imported PoC data'));
+      }
+    });
+    records.trials.forEach((trial, index) => {
+      if (trial.result.timing.startedAt === null) {
+        issues.push(issue('missing_started_at', `/trials/${index}/result/timing/startedAt`, 'startedAt may be null only for imported PoC data'));
+      }
+    });
+  }
+
   const knownModels = new Set(records.models.models.map((m) => m.modelId));
   records.plan.configurations.forEach((configuration, index) => {
     if (!knownModels.has(configuration.modelId)) {

@@ -1,4 +1,4 @@
-# Project Status — 2026-11-26（STEP 05-07a 更新）
+# Project Status — 2026-11-26（STEP 05-07 完了）
 
 | Phase / STEP | 状態 | 根拠・制約 |
 |---|---|---|
@@ -11,7 +11,7 @@
 | 05-04 Adapter | 完了（Owner承認 2026-11-26） | ports、mock adapter（12 behaviours）、contract test、Copilot mapping（証跡ベース、SDK 未導入）、diagnostics、redaction。test 111件（Node 24）。詳細 docs/development/adapter-decisions.md |
 | 05-05 Execution Guard | a〜d 完了、実 PAT live check 成功（2026-11-26 Owner 実行） | 05-05d：internal network + 自作 allowlist proxy、迂回テスト全拒否、実 Docker 29件 PASS。05-05c：Agent Worker イメージ（CA + SDK 2.0.1）、stdin のみの認証情報受け渡しと残存 0 を実測。05-05b：検証済み bundle 転送、fd 3 結果経路・nonce・期待テスト照合による独立評価、実 Docker 9件 PASS。05-05a：hardened docker run、Host watchdog（kill→inspect→rm→不在確認、不能なら halted）、実 Docker 8件 PASS。詳細 docs/development/guard-decisions.md。live coding は d まで不可 |
 | 05-06 Engine / B01 | 完了 / Ownerレビュー待ち（live B01 PASSED 12/12、2026-11-26） | B01 シナリオ + 校正、不変 plan、Engine（mock end-to-end、実 evaluator end-to-end）。詳細 docs/development/engine-decisions.md |
-| 05-07 Persistence / PoC Import | 進行中（a 完了、b 実装中） | ファイル result store（原子的・不変・安全パス・検証）、Engine の逐次保存。詳細 docs/development/persistence-decisions.md |
+| 05-07 Persistence / PoC Import | 完了 / Ownerレビュー待ち | ファイル result store（原子的・不変・安全パス・検証）、Engine の逐次保存。詳細 docs/development/persistence-decisions.md |
 | 05-08〜17 | 未着手 | 実装計画参照 |
 
 ## GOの範囲
@@ -89,3 +89,8 @@ STDIO環境変数設定で成功したが実際のtransport確認未実施。CA�
 - 6回目で `gpt-6.2-sol` が Execution Guard 下で B01 を PASSED 12/12（apply_patch で src/tasks.mjs のみ変更、denied / proxy deny なし、1548150000 Nano AIU）。
 - 1〜5回目は AgentMeter 側の構成問題の修正過程（比較データに含めない）。詳細 docs/evidence/live-b01-2026-11-26.md。
 - 次：05-07 Persistence / PoC Import（Owner 承認後）。
+
+## STEP 05-07 結果（2026-11-26）
+- 追加：`src/ports/result-repository/`、`src/infrastructure/storage/{file-result-repository,document-io,poc-importer}.ts`、`src/domain/benchmark/progress.ts`、`schemas/progress.schema.json`、`scripts/import-poc.mjs`。Engine の逐次保存、live-b01 の結果保存。
+- schema 変更：progress を新設、trial startedAt / scenario hashes を imported-poc に限り null 可。
+- 実測：unit 197件（pass 196 / skip 1）、実 Docker 34件 pass。PoC 原始 JSON（10 試行）は未回収のまま。

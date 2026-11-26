@@ -5,12 +5,15 @@ import type { Versioned } from '../schema-kinds.js';
 export const SCENARIO_CATEGORIES = ['bug-fix', 'feature', 'refactoring', 'unit-test'] as const;
 export type ScenarioCategory = (typeof SCENARIO_CATEGORIES)[number];
 
-/** Hashes recorded so that fixture / prompt / evaluator / policy changes are detectable. */
+/**
+ * Hashes recorded so that fixture / prompt / evaluator / policy changes are detectable.
+ * `null` is allowed only for imported PoC data that never recorded the value.
+ */
 export interface ScenarioHashes {
-  readonly fixture: Sha256;
-  readonly prompt: Sha256;
-  readonly evaluator: Sha256;
-  readonly policy: Sha256;
+  readonly fixture: Sha256 | null;
+  readonly prompt: Sha256 | null;
+  readonly evaluator: Sha256 | null;
+  readonly policy: Sha256 | null;
 }
 
 export interface ScenarioDefinition {

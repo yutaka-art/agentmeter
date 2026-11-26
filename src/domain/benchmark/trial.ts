@@ -75,7 +75,8 @@ export interface TrialResult extends Versioned<'agentmeter.trial-result'> {
   readonly model: TrialModel;
   readonly effort: TrialEffort;
   readonly timing: {
-    readonly startedAt: IsoDateTime;
+    /** `null` only when the source never recorded it (imported PoC data). */
+    readonly startedAt: IsoDateTime | null;
     readonly completedAt: IsoDateTime | null;
     readonly durationsMs: TrialDurations;
   };
