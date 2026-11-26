@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentmeter.invalid/schemas/scenario-snapshot.schema.json",
+  "title": "AgentMeter scenario snapshot (snapshots/scenarios.json)",
+  "type": "object",
+  "properties": {
+    "kind": { "type": "string", "const": "agentmeter.scenario-snapshot" },
+    "schemaVersion": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+    "experimentId": { "$ref": "common.schema.json#/$defs/experimentId" },
+    "capturedAt": { "$ref": "common.schema.json#/$defs/dateTime" },
+    "origin": { "$ref": "common.schema.json#/$defs/origin" },
+    "scenarios": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "properties": {
+          "scenarioId": { "$ref": "common.schema.json#/$defs/scenarioId" },
+          "category": { "type": "string", "enum": ["bug-fix", "feature", "refactoring", "unit-test"] },
+          "scenarioVersion": { "$ref": "common.schema.json#/$defs/shortText" },
+          "timeoutSeconds": { "type": "integer", "minimum": 1, "maximum": 86400 },
+          "allowedPaths": {
+            "type": "array",
+            "items": { "$ref": "common.schema.json#/$defs/safeRelativePath" },
+            "minItems": 1,
+            "maxItems": 100,
+            "uniqueItems": true
+          },
+          "hashes": {
+            "type": "object",
+            "properties": {
+              "fixture": { "$ref": "common.schema.json#/$defs/sha256" },
+              "prompt": { "$ref": "common.schema.json#/$defs/sha256" },
+              "evaluator": { "$ref": "common.schema.json#/$defs/sha256" },
+              "policy": { "$ref": "common.schema.json#/$defs/sha256" }
+            },
+            "required": ["fixture", "prompt", "evaluator", "policy"],
+            "additionalProperties": false
+          },
+          "gitCommit": { "oneOf": [{ "type": "string", "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$" }, { "type": "null" }] }
+        },
+        "required": ["scenarioId", "category", "scenarioVersion", "timeoutSeconds", "allowedPaths", "hashes", "gitCommit"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["kind", "schemaVersion", "experimentId", "capturedAt", "origin", "scenarios"],
+  "additionalProperties": false
+}

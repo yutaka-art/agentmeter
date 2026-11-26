@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentmeter.invalid/schemas/model-snapshot.schema.json",
+  "title": "AgentMeter model snapshot (snapshots/models.json)",
+  "type": "object",
+  "properties": {
+    "kind": { "type": "string", "const": "agentmeter.model-snapshot" },
+    "schemaVersion": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+    "experimentId": { "$ref": "common.schema.json#/$defs/experimentId" },
+    "capturedAt": { "$ref": "common.schema.json#/$defs/dateTime" },
+    "origin": { "$ref": "common.schema.json#/$defs/origin" },
+    "models": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "properties": {
+          "modelId": { "$ref": "common.schema.json#/$defs/modelId" },
+          "displayName": { "$ref": "common.schema.json#/$defs/nullableShortText" },
+          "vendor": { "$ref": "common.schema.json#/$defs/nullableShortText" },
+          "provider": { "$ref": "common.schema.json#/$defs/nullableShortText" },
+          "capabilities": {
+            "type": "object",
+            "propertyNames": { "type": "string", "pattern": "^[a-z][a-zA-Z0-9_.-]{0,63}$" },
+            "additionalProperties": { "type": "string", "enum": ["supported", "unsupported", "unknown"] },
+            "maxProperties": 100
+          },
+          "supportedEfforts": {
+            "oneOf": [
+              { "type": "array", "items": { "$ref": "common.schema.json#/$defs/shortText" }, "maxItems": 20, "uniqueItems": true },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": ["modelId", "displayName", "vendor", "provider", "capabilities", "supportedEfforts"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["kind", "schemaVersion", "experimentId", "capturedAt", "origin", "models"],
+  "additionalProperties": false
+}

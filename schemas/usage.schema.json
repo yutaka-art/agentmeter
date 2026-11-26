@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentmeter.invalid/schemas/usage.schema.json",
+  "title": "AgentMeter trial usage (trials/<trialId>/usage.json)",
+  "type": "object",
+  "properties": {
+    "kind": { "type": "string", "const": "agentmeter.usage" },
+    "schemaVersion": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+    "experimentId": { "$ref": "common.schema.json#/$defs/experimentId" },
+    "trialId": { "$ref": "common.schema.json#/$defs/trialId" },
+    "origin": { "$ref": "common.schema.json#/$defs/origin" },
+    "completeness": { "type": "string", "enum": ["complete", "partial", "missing"] },
+    "inputIncludesCache": { "$ref": "common.schema.json#/$defs/triState" },
+    "outputIncludesReasoning": { "$ref": "common.schema.json#/$defs/triState" },
+    "totals": { "$ref": "common.schema.json#/$defs/tokenUsage" },
+    "counts": {
+      "type": "object",
+      "properties": {
+        "usageEvents": { "$ref": "common.schema.json#/$defs/observedCount" },
+        "modelRequestsStarted": { "$ref": "common.schema.json#/$defs/observedCount" },
+        "modelRequestsCompleted": { "$ref": "common.schema.json#/$defs/observedCount" },
+        "toolStarts": { "$ref": "common.schema.json#/$defs/observedCount" }
+      },
+      "required": ["usageEvents", "modelRequestsStarted", "modelRequestsCompleted", "toolStarts"],
+      "additionalProperties": false
+    },
+    "reportedCost": { "$ref": "common.schema.json#/$defs/reportedCost" },
+    "calls": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": {
+        "type": "object",
+        "properties": {
+          "model": { "oneOf": [{ "$ref": "common.schema.json#/$defs/modelId" }, { "type": "null" }] },
+          "tokens": { "$ref": "common.schema.json#/$defs/tokenUsage" },
+          "reportedCost": { "$ref": "common.schema.json#/$defs/reportedCost" }
+        },
+        "required": ["model", "tokens", "reportedCost"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["kind", "schemaVersion", "experimentId", "trialId", "origin", "completeness", "inputIncludesCache", "outputIncludesReasoning", "totals", "counts", "reportedCost", "calls"],
+  "additionalProperties": false
+}

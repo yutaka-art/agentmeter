@@ -37,7 +37,7 @@ export function layerOf(pathFromSrc: string): Layer {
   }
 }
 
-const DOMAIN_FORBIDDEN_PACKAGES = [/^@github\//, /^@microsoft\//, /^dockerode$/, /^docker/];
+const DOMAIN_FORBIDDEN_PACKAGES = [/^@github\//, /^@microsoft\//, /^dockerode$/, /^docker/, /^ajv(-formats)?(\/|$)/];
 
 /**
  * Returns a violation message, or undefined when the import is allowed.
@@ -55,7 +55,7 @@ export function checkImport(fromFile: string, specifier: string): string | undef
       return `domain must not import runtime module '${specifier}'`;
     }
     if (!isRelative && DOMAIN_FORBIDDEN_PACKAGES.some((pattern) => pattern.test(specifier))) {
-      return `domain must not import SDK/Docker package '${specifier}'`;
+      return `domain must not import SDK/Docker/schema-library package '${specifier}'`;
     }
     if (targetLayer !== 'external' && targetLayer !== 'domain') {
       return `domain must not import from layer '${targetLayer}' ('${specifier}')`;

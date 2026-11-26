@@ -1,4 +1,4 @@
-# Project Status — 2026-11-26（STEP 05-02 更新）
+# Project Status — 2026-11-26（STEP 05-03 更新）
 
 | Phase / STEP | 状態 | 根拠・制約 |
 |---|---|---|
@@ -7,7 +7,8 @@
 | 04 System Design | 11/11 承認済み | ADR候補001〜120、12 Epic、17 STEP |
 | 05-01 Isolation Technical Spike | 9/9 完了（8実行＋最終判定） | Owner GO承認、一般公開は未承認 |
 | 05-02 Project Bootstrap | 実装・検証完了 / Ownerレビュー待ち | v0.2.0基盤。Node 24.14.1 (Windows) で npm ci/typecheck/lint/test 28件/build 成功。Node 22・Linux/macOS 未検証。詳細 docs/development/bootstrap-decisions.md |
-| 05-03〜17 | 未着手 | 実装計画参照。05-03 は Owner 承認後に開始 |
+| 05-03 Domain / Schema | 実装・検証完了 / Ownerレビュー待ち | canonical 型、JSON Schema 2020-12 ×8 + common、Ajv strict validator、意味検証。test 74件（Node 24）。詳細 docs/development/schema-decisions.md |
+| 05-04〜17 | 未着手 | 実装計画参照。05-04 は Owner 承認後に開始 |
 
 ## GOの範囲
 技術成立性：Docker Linux amd64、SDK起動、明示PATによる認証、30モデル取得、1回の固定モデル推論、独立評価の基本例、cgroup制限、強制停止。実際に本体が実装済みという意味ではない。Agent Workerの外部通信がbridgeだったため、allowlistは未検証。Evaluatorは単純な候補2件であり悪意ある出力偽装対策は未検証。
@@ -32,3 +33,10 @@ STDIO環境変数設定で成功したが実際のtransport確認未実施。CA�
 - 実測：Node v24.14.1 / npm 11.11.0 / Windows 11 で `npm ci` → `npm run check` 成功、compiled CLI の exit 0/2 を確認、`npm pack --dry-run` は dist/LICENSE/README/package.json のみ。
 - 未検証：Node 22、Linux/macOS。未実装：SDK adapter、schemas、guard、live benchmark、dashboard。
 - Owner確認済み：LICENSE 権利者 yutaka-art、未実装コマンドの exit code 2、dev 依存の npm audit moderate 8件は配布外として了承（11/30以降に更新提案）。
+
+## STEP 05-03 結果（2026-11-26）
+- 追加：`src/domain/**`（canonical 型・純粋関数）、`schemas/*.schema.json`（manifest, plan, model/scenario snapshot, trial-result, usage, evaluation, agent-event + common）、`src/infrastructure/storage/schema-validator.ts`（Ajv 2020 strict、kind/schemaVersion 事前検査）、`src/domain/benchmark/consistency.ts`（cross-reference 検証）。
+- 本番依存：ajv 8.20.0、ajv-formats 3.0.1（`npm audit --omit=dev` 0件）。npm `files` に `schemas` を追加（private のまま）。
+- 実測：Node v24.14.1 / Windows で `npm run check` 成功、test 74件 pass。domain の ajv import が lint で拒否されることを確認。
+- 未実装：ファイル保存/原子的書き込み（05-07）、cost/summary schema（05-08/09）、event payload の type 別定義（05-04）。
+- Ownerレビュー対象：schema-decisions.md の提案 S-1〜S-22（特に S-8 `$id`、S-11 同一モデル重複拒否）。

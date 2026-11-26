@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentmeter.invalid/schemas/evaluation.schema.json",
+  "title": "AgentMeter independent evaluation record (trials/<trialId>/evaluation.json)",
+  "type": "object",
+  "properties": {
+    "kind": { "type": "string", "const": "agentmeter.evaluation" },
+    "schemaVersion": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+    "experimentId": { "$ref": "common.schema.json#/$defs/experimentId" },
+    "trialId": { "$ref": "common.schema.json#/$defs/trialId" },
+    "origin": { "$ref": "common.schema.json#/$defs/origin" },
+    "status": { "type": "string", "enum": ["passed", "failed", "error", "not_evaluated"] },
+    "reason": { "$ref": "common.schema.json#/$defs/reason" },
+    "judgedBy": { "type": "string", "const": "host" },
+    "evaluatorProtocolVersion": { "type": "integer", "minimum": 1 },
+    "evaluatedAt": { "$ref": "common.schema.json#/$defs/nullableDateTime" },
+    "tests": {
+      "type": "object",
+      "properties": {
+        "total": { "$ref": "common.schema.json#/$defs/observedCount" },
+        "passed": { "$ref": "common.schema.json#/$defs/observedCount" },
+        "failed": { "$ref": "common.schema.json#/$defs/observedCount" }
+      },
+      "required": ["total", "passed", "failed"],
+      "additionalProperties": false
+    },
+    "durationMs": { "$ref": "common.schema.json#/$defs/observedCount" }
+  },
+  "required": ["kind", "schemaVersion", "experimentId", "trialId", "origin", "status", "reason", "judgedBy", "evaluatorProtocolVersion", "evaluatedAt", "tests", "durationMs"],
+  "additionalProperties": false
+}

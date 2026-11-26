@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentmeter.invalid/schemas/agent-event.schema.json",
+  "title": "AgentMeter agent event (one line of trials/<trialId>/events.jsonl)",
+  "$comment": "payload is an open, sanitized JSON object by design; its per-type shape is defined with the adapter mapping (STEP 05-04).",
+  "type": "object",
+  "properties": {
+    "kind": { "type": "string", "const": "agentmeter.agent-event" },
+    "schemaVersion": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$" },
+    "sequence": { "type": "integer", "minimum": 1 },
+    "experimentId": { "$ref": "common.schema.json#/$defs/experimentId" },
+    "trialId": { "$ref": "common.schema.json#/$defs/trialId" },
+    "sessionId": { "$ref": "common.schema.json#/$defs/shortText" },
+    "adapter": { "$ref": "common.schema.json#/$defs/adapterId" },
+    "type": {
+      "type": "string",
+      "enum": [
+        "session.started",
+        "session.completed",
+        "model_request.started",
+        "model_request.completed",
+        "usage",
+        "tool.started",
+        "tool.completed",
+        "permission.requested",
+        "permission.resolved",
+        "file.changed",
+        "error",
+        "cancelled",
+        "gap"
+      ]
+    },
+    "receivedAt": { "$ref": "common.schema.json#/$defs/dateTime" },
+    "occurredAt": { "$ref": "common.schema.json#/$defs/nullableDateTime" },
+    "correlationId": { "$ref": "common.schema.json#/$defs/nullableShortText" },
+    "source": { "type": "string", "enum": ["sdk", "mock", "harness"] },
+    "payload": { "type": "object", "maxProperties": 100 }
+  },
+  "required": ["kind", "schemaVersion", "id", "sequence", "experimentId", "trialId", "sessionId", "adapter", "type", "receivedAt", "occurredAt", "correlationId", "source", "payload"],
+  "additionalProperties": false
+}

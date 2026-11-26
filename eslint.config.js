@@ -23,6 +23,9 @@ const forbiddenRuntimeModules = [
   '@github/*',
   '@microsoft/*',
   'dockerode',
+  'ajv',
+  'ajv/*',
+  'ajv-formats',
 ];
 
 export default tseslint.config(
@@ -57,7 +60,7 @@ export default tseslint.config(
         'error',
         {
           patterns: [
-            { group: forbiddenRuntimeModules, message: 'domain must not depend on runtime / SDK / Docker / FS.' },
+            { group: forbiddenRuntimeModules, message: 'domain must not depend on runtime / SDK / Docker / FS / schema library.' },
             {
               group: ['**/application/**', '**/ports/**', '**/infrastructure/**', '**/cli/**'],
               message: 'domain must not depend on other layers.',

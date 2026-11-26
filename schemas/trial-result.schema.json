@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentmeter.invalid/schemas/trial-result.schema.json",
+  "title": "AgentMeter final trial result (trials/<trialId>/result.json)",
+  "type": "object",
+  "properties": {
+    "kind": { "type": "string", "const": "agentmeter.trial-result" },
+    "schemaVersion": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+    "experimentId": { "$ref": "common.schema.json#/$defs/experimentId" },
+    "trialId": { "$ref": "common.schema.json#/$defs/trialId" },
+    "configurationId": { "$ref": "common.schema.json#/$defs/configurationId" },
+    "scenarioId": { "$ref": "common.schema.json#/$defs/scenarioId" },
+    "origin": { "$ref": "common.schema.json#/$defs/origin" },
+    "execution": {
+      "type": "object",
+      "properties": {
+        "status": { "type": "string", "enum": ["completed", "timeout", "error", "cancelled", "budget_exceeded", "policy_violation"] },
+        "reason": { "$ref": "common.schema.json#/$defs/reason" }
+      },
+      "required": ["status", "reason"],
+      "additionalProperties": false
+    },
+    "evaluation": {
+      "type": "object",
+      "properties": {
+        "status": { "type": "string", "enum": ["passed", "failed", "error", "not_evaluated"] },
+        "reason": { "$ref": "common.schema.json#/$defs/reason" }
+      },
+      "required": ["status", "reason"],
+      "additionalProperties": false
+    },
+    "eligibility": {
+      "type": "object",
+      "properties": {
+        "status": { "type": "string", "enum": ["eligible", "excluded", "unverified"] },
+        "reason": { "$ref": "common.schema.json#/$defs/reason" }
+      },
+      "required": ["status", "reason"],
+      "additionalProperties": false
+    },
+    "model": {
+      "type": "object",
+      "properties": {
+        "requested": { "$ref": "common.schema.json#/$defs/modelId" },
+        "observed": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/modelId" }, "maxItems": 50, "uniqueItems": true },
+        "match": { "type": "string", "enum": ["matched", "mismatch", "unverified"] }
+      },
+      "required": ["requested", "observed", "match"],
+      "additionalProperties": false
+    },
+    "effort": {
+      "type": "object",
+      "properties": {
+        "requested": { "$ref": "common.schema.json#/$defs/nullableShortText" },
+        "applied": { "$ref": "common.schema.json#/$defs/nullableShortText" },
+        "observed": { "$ref": "common.schema.json#/$defs/nullableShortText" },
+        "status": { "type": "string", "enum": ["provider-default", "applied", "unsupported", "unverified"] }
+      },
+      "required": ["requested", "applied", "observed", "status"],
+      "additionalProperties": false
+    },
+    "timing": {
+      "type": "object",
+      "properties": {
+        "startedAt": { "$ref": "common.schema.json#/$defs/dateTime" },
+        "completedAt": { "$ref": "common.schema.json#/$defs/nullableDateTime" },
+        "durationsMs": {
+          "type": "object",
+          "properties": {
+            "workspace": { "$ref": "common.schema.json#/$defs/observedCount" },
+            "initialization": { "$ref": "common.schema.json#/$defs/observedCount" },
+            "agent": { "$ref": "common.schema.json#/$defs/observedCount" },
+            "api": { "$ref": "common.schema.json#/$defs/observedCount" },
+            "usage": { "$ref": "common.schema.json#/$defs/observedCount" },
+            "evaluation": { "$ref": "common.schema.json#/$defs/observedCount" },
+            "cleanup": { "$ref": "common.schema.json#/$defs/observedCount" },
+            "total": { "$ref": "common.schema.json#/$defs/observedCount" }
+          },
+          "required": ["workspace", "initialization", "agent", "api", "usage", "evaluation", "cleanup", "total"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["startedAt", "completedAt", "durationsMs"],
+      "additionalProperties": false
+    },
+    "artifacts": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": { "$ref": "common.schema.json#/$defs/safeRelativePath" },
+          "sha256": { "$ref": "common.schema.json#/$defs/sha256" },
+          "sizeBytes": { "type": "integer", "minimum": 0 }
+        },
+        "required": ["path", "sha256", "sizeBytes"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["kind", "schemaVersion", "experimentId", "trialId", "configurationId", "scenarioId", "origin", "execution", "evaluation", "eligibility", "model", "effort", "timing", "artifacts"],
+  "additionalProperties": false
+}

@@ -59,7 +59,7 @@ describe('layer boundaries', () => {
 
   it('rejects domain imports of runtime, SDK, Docker and other layers', () => {
     const from = 'domain/cost/calculator.ts';
-    for (const specifier of ['node:fs', 'fs', 'child_process', 'path', '@github/copilot-sdk', '@microsoft/copilot-sdk', 'dockerode']) {
+    for (const specifier of ['node:fs', 'fs', 'child_process', 'path', '@github/copilot-sdk', '@microsoft/copilot-sdk', 'dockerode', 'ajv', 'ajv/dist/2020.js', 'ajv-formats']) {
       assert.ok(checkImport(from, specifier), `expected violation for ${specifier}`);
     }
     for (const specifier of ['../../infrastructure/storage/x.js', '../../ports/clock/clock.js', '../../application/use-cases/u.js', '../../cli/run.js']) {

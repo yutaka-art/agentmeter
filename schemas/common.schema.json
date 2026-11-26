@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentmeter.invalid/schemas/common.schema.json",
+  "title": "AgentMeter shared definitions",
+  "$comment": "Shared $defs referenced by the other schemas. Not a document schema by itself.",
+  "$defs": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "missingReason": { "type": "string", "enum": ["unsupported", "not_collected", "collection_error"] },
+    "missingValue": {
+      "type": "object",
+      "properties": {
+        "value": { "type": "null" },
+        "reason": { "$ref": "#/$defs/missingReason" }
+      },
+      "required": ["value", "reason"],
+      "additionalProperties": false
+    },
+    "observedCount": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": { "value": { "type": "integer", "minimum": 0 } },
+          "required": ["value"],
+          "additionalProperties": false
+        },
+        { "$ref": "#/$defs/missingValue" }
+      ]
+    },
+    "nanoAiu": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$", "maxLength": 40 },
+    "observedNanoAiu": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": { "value": { "$ref": "#/$defs/nanoAiu" } },
+          "required": ["value"],
+          "additionalProperties": false
+        },
+        { "$ref": "#/$defs/missingValue" }
+      ]
+    },
+    "costUnit": { "type": "string", "enum": ["nano_aiu"] },
+    "reportedCost": {
+      "type": "object",
+      "properties": {
+        "unit": { "$ref": "#/$defs/costUnit" },
+        "amount": { "$ref": "#/$defs/observedNanoAiu" }
+      },
+      "required": ["unit", "amount"],
+      "additionalProperties": false
+    },
+    "triState": { "enum": [true, false, "unknown"] },
+    "origin": { "type": "string", "enum": ["live", "mock", "imported-poc"] },
+    "adapterId": { "type": "string", "enum": ["copilot", "mock"] },
+    "dateTime": { "type": "string", "format": "date-time", "pattern": "Z$", "maxLength": 40 },
+    "nullableDateTime": {
+      "oneOf": [{ "$ref": "#/$defs/dateTime" }, { "type": "null" }]
+    },
+    "experimentId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9])?$"
+    },
+    "trialId": { "type": "string", "pattern": "^trial-[0-9]{3,6}$" },
+    "scenarioId": { "type": "string", "pattern": "^B[0-9]{2}$" },
+    "configurationId": { "type": "string", "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9_-]{0,62}[A-Za-z0-9])?$" },
+    "modelId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$" },
+    "shortText": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "reason": {
+      "oneOf": [{ "type": "string", "minLength": 1, "maxLength": 500 }, { "type": "null" }]
+    },
+    "nullableShortText": {
+      "oneOf": [{ "$ref": "#/$defs/shortText" }, { "type": "null" }]
+    },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "safeRelativePath": {
+      "type": "string",
+      "maxLength": 255,
+      "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?(?:/[A-Za-z0-9_-](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?)*$"
+    },
+    "tokenUsage": {
+      "type": "object",
+      "properties": {
+        "input": { "$ref": "#/$defs/observedCount" },
+        "cacheRead": { "$ref": "#/$defs/observedCount" },
+        "cacheWrite": { "$ref": "#/$defs/observedCount" },
+        "output": { "$ref": "#/$defs/observedCount" },
+        "reasoning": { "$ref": "#/$defs/observedCount" }
+      },
+      "required": ["input", "cacheRead", "cacheWrite", "output", "reasoning"],
+      "additionalProperties": false
+    }
+  }
+}

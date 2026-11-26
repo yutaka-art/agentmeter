@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentmeter.invalid/schemas/plan.schema.json",
+  "title": "AgentMeter immutable experiment plan (plan.json)",
+  "type": "object",
+  "properties": {
+    "kind": { "type": "string", "const": "agentmeter.plan" },
+    "schemaVersion": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+    "experimentId": { "$ref": "common.schema.json#/$defs/experimentId" },
+    "createdAt": { "$ref": "common.schema.json#/$defs/dateTime" },
+    "executionStrategy": { "type": "string", "enum": ["balanced", "sequential", "round-robin", "random"] },
+    "seed": { "oneOf": [{ "type": "integer", "minimum": 0, "maximum": 4294967295 }, { "type": "null" }] },
+    "scenarioIds": {
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/scenarioId" },
+      "minItems": 1,
+      "maxItems": 20
+    },
+    "configurations": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "properties": {
+          "configurationId": { "$ref": "common.schema.json#/$defs/configurationId" },
+          "modelId": { "$ref": "common.schema.json#/$defs/modelId" },
+          "effort": { "$ref": "common.schema.json#/$defs/nullableShortText" }
+        },
+        "required": ["configurationId", "modelId", "effort"],
+        "additionalProperties": false
+      }
+    },
+    "trials": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "properties": {
+          "trialId": { "$ref": "common.schema.json#/$defs/trialId" },
+          "configurationId": { "$ref": "common.schema.json#/$defs/configurationId" },
+          "scenarioId": { "$ref": "common.schema.json#/$defs/scenarioId" },
+          "round": { "type": "integer", "minimum": 1 },
+          "sequence": { "type": "integer", "minimum": 1, "maximum": 20 }
+        },
+        "required": ["trialId", "configurationId", "scenarioId", "round", "sequence"],
+        "additionalProperties": false
+      }
+    },
+    "settings": {
+      "type": "object",
+      "properties": {
+        "timeoutSeconds": { "type": "integer", "minimum": 1, "maximum": 86400 },
+        "evaluationTimeoutSeconds": { "type": "integer", "minimum": 1, "maximum": 86400 },
+        "cacheStrategy": { "type": "string", "const": "natural" },
+        "requireUsage": { "type": "boolean" },
+        "budget": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "unit": { "$ref": "common.schema.json#/$defs/costUnit" },
+                "limit": { "$ref": "common.schema.json#/$defs/nanoAiu" }
+              },
+              "required": ["unit", "limit"],
+              "additionalProperties": false
+            },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["timeoutSeconds", "evaluationTimeoutSeconds", "cacheStrategy", "requireUsage", "budget"],
+      "additionalProperties": false
+    },
+    "snapshots": {
+      "type": "object",
+      "properties": {
+        "models": { "$ref": "#/$defs/snapshotRef" },
+        "scenarios": { "$ref": "#/$defs/snapshotRef" }
+      },
+      "required": ["models", "scenarios"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["kind", "schemaVersion", "experimentId", "createdAt", "executionStrategy", "seed", "scenarioIds", "configurations", "trials", "settings", "snapshots"],
+  "additionalProperties": false,
+  "$defs": {
+    "snapshotRef": {
+      "type": "object",
+      "properties": {
+        "path": { "$ref": "common.schema.json#/$defs/safeRelativePath" },
+        "sha256": { "$ref": "common.schema.json#/$defs/sha256" }
+      },
+      "required": ["path", "sha256"],
+      "additionalProperties": false
+    }
+  }
+}

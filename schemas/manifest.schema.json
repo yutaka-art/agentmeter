@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentmeter.invalid/schemas/manifest.schema.json",
+  "title": "AgentMeter experiment manifest (manifest.json)",
+  "type": "object",
+  "properties": {
+    "kind": { "type": "string", "const": "agentmeter.manifest" },
+    "schemaVersion": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+    "experimentId": { "$ref": "common.schema.json#/$defs/experimentId" },
+    "origin": { "$ref": "common.schema.json#/$defs/origin" },
+    "agentmeterVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$" },
+    "createdAt": { "$ref": "common.schema.json#/$defs/dateTime" },
+    "updatedAt": { "$ref": "common.schema.json#/$defs/dateTime" },
+    "status": { "type": "string", "enum": ["planned", "running", "completed", "incomplete", "aborted"] },
+    "environment": {
+      "type": "object",
+      "properties": {
+        "platform": { "$ref": "common.schema.json#/$defs/shortText" },
+        "arch": { "$ref": "common.schema.json#/$defs/shortText" },
+        "nodeVersion": { "$ref": "common.schema.json#/$defs/shortText" },
+        "adapter": { "$ref": "common.schema.json#/$defs/adapterId" },
+        "sdkVersion": { "$ref": "common.schema.json#/$defs/nullableShortText" }
+      },
+      "required": ["platform", "arch", "nodeVersion", "adapter", "sdkVersion"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["kind", "schemaVersion", "experimentId", "origin", "agentmeterVersion", "createdAt", "updatedAt", "status", "environment"],
+  "additionalProperties": false
+}
