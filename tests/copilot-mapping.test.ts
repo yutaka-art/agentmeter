@@ -88,13 +88,16 @@ describe('SDK event mapping', () => {
   it('maps assistant.usage to a usage event with observed model and per-call tokens', () => {
     const mapped = mapSdkEvent({
       type: 'assistant.usage',
-      data: { model: 'gpt-6.2-sol', inputTokens: 3052, outputTokens: 5, cacheReadTokens: 0, cost: 1, secret: 'x' },
+      data: { model: 'gpt-6.2-sol', inputTokens: 3052, outputTokens: 5, cacheReadTokens: 0, cost: 1, secret: 'x', copilotUsage: { totalNanoAiu: 615400000 } },
     });
     assert.equal(mapped.event?.type, 'usage');
     assert.equal(mapped.observedModel, 'gpt-6.2-sol');
-    assert.deepEqual(mapped.event.payload, { model: 'gpt-6.2-sol', inputTokens: 3052, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: null });
+    assert.deepEqual(mapped.event.payload, { model: 'gpt-6.2-sol', inputTokens: 3052, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: null, reasoningTokens: null });
     assert.deepEqual(mapped.call?.tokens.cacheWrite, { value: null, reason: 'not_collected' });
-    assert.deepEqual(mapped.call.reportedCost.amount, { value: null, reason: 'unsupported' });
+    assert.deepEqual(mapped.call.reportedCost.amount, { value: '615400000' }, 'per-call Nano AIU from copilotUsage, never from the multiplier `cost`');
+    const noUsage = mapSdkEvent({ type: 'assistant.usage', data: { model: 'm', cost: 1, reasoningTokens: 7 } });
+    assert.deepEqual(noUsage.call?.reportedCost.amount, { value: null, reason: 'not_collected' });
+    assert.deepEqual(noUsage.call.tokens.reasoning, { value: 7 });
   });
 
   it('maps tool starts and session errors without copying arguments or messages', () => {

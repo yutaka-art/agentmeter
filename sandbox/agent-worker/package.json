@@ -1,0 +1,10 @@
+{
+  "name": "agentmeter-agent-worker",
+  "version": "0.2.0",
+  "private": true,
+  "description": "AgentMeter Agent Worker image contents (runs only inside the isolated agent container).",
+  "type": "module",
+  "dependencies": {
+    "@microsoft/copilot-sdk": "2.0.1"
+  }
+}

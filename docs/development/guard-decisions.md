@@ -70,3 +70,29 @@ isolation-policy.md、threat-model.md、Spike 証跡（isolation-spike-results.m
 - 同一プロセス内での node:test / reporter の monkeypatch による偽装は原理的に排除できない（期待テスト名の照合と exit code で緩和）。悪意ある候補への耐性は 05-14 / 05-15 で mutation とあわせて再評価する。
 - `/proc` 経由の親プロセス読み取りの可否は kernel（Docker Desktop の yama 設定）依存。今回の実測では偽装は届かなかったが、他環境では未検証。
 - Agent 側 workspace からの export（05-05c / 05-06）は未実装。今回は host 上の bundle を入力とした。
+
+## 05-05c 認証情報と Agent Worker イメージ
+
+| # | 判断 | 理由 | 状態 |
+|---|---|---|---|
+| G-22 | Agent Worker イメージ `sandbox/agent-worker/`：固定 digest の node 22 base、`ca-certificates` + `openssl`、SDK `@microsoft/copilot-sdk@2.0.1` を lockfile + `npm ci --omit=dev --ignore-scripts` で導入、非 root。タグ `agentmeter-agent-worker:0.2.0-dev`（`npm run build:agent-worker`、registry 公開なし） | IMP-048、Spike の CA 修正、supply chain | Owner承認済み（build 時ネットワーク、2026-11-26） |
+| G-23 | Worker lockfile は Host で `npm install --package-lock-only --ignore-scripts` により生成（パッケージのコードは Host で取得・実行しない） | 案 A（Host に SDK を入れない）との両立 | 提案 |
+| G-24 | イメージの ENV は非秘密設定のみ（`HOME=/tmp/agentmeter-home`、`COPILOT_SDK_DEFAULT_CONNECTION=stdio`、`NODE_ENV=production`）。build arg / ENV / ファイルに認証情報を置かない | isolation-policy | 提案 |
+| G-25 | 認証情報は stdin の JSON でのみ受け取り、メモリ保持後すぐ参照を破棄。worker は秘密を含まない事実だけを1行 JSON で返す | IMP-052 | 提案 |
+| G-26 | worker probe（05-05c）：証明書ストア、SDK import、offline の start / stop、認証系 env の有無、ダミー token の残存（/tmp のファイル、子プロセス env）を測定 | IMP-049、AT 17 | 提案 |
+| G-27 | SDK 2.0.1 の型宣言（イメージ内 `dist/generated/session-events.d.ts`）と mapping を照合：`assistant.usage.data.cost` は「Model multiplier cost」で Nano AIU ではない、per-call Nano AIU は `copilotUsage.totalNanoAiu`、`reasoningTokens` あり、`model` は必須。mapping を更新 | 案 A の約束（05-05 で実型と照合） | 提案 |
+
+### 05-05c 実測（2026-11-26、同環境、イメージ `sha256:0fe642e8…`）
+| 項目 | 結果 |
+|---|---|
+| CA 証明書 148件（`/etc/ssl/certs/ca-certificates.crt`） | PASS |
+| SDK import（CopilotClient / RuntimeConnection）、network none での start / stop（エラー配列 0） | PASS |
+| コンテナ env に認証系キーなし | PASS |
+| ダミー token：stdout / stderr / `/tmp` 配下のファイル / stop 後の全プロセス env に残存 0 | PASS |
+| ダミー token：docker 引数に含まれない、イメージ Config / history に credential 様の値なし | PASS |
+| **既知の残存リスクを実測で確認**：SDK 稼働中は token が runtime 子プロセス 1 個の env に入る（stop 後は 0） | 記録（isolation-policy の「SDK 内部の env 伝達」） |
+
+### 未検証・残存（05-05c 範囲）
+- 実 PAT での認証・モデル一覧（network none のため未実施。05-05d の allowlist 完成後、Owner の明示同意のもとで実施）。
+- SDK 稼働中の子プロセス env にある token は、同コンテナ内の他プロセスから読める可能性がある。agent コンテナ内では生成コードを実行しない方針（AGENTS）で緩和。
+- PAT の失効・最小権限の運用手順は 05-15 / release gate で文書化。

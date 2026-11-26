@@ -25,3 +25,7 @@ agent-adapter.md（ADR 025〜035 の範囲）、isolation-policy.md、threat-mod
 - Worker 内 probe（証明書、REST、SDK 起動/認証、モデル一覧）：05-05。
 - workspace port と mock の候補ファイル生成：05-05 / 05-06。
 - event payload の type 別 schema：mapping 確定後。
+
+## 05-05c での更新（SDK 2.0.1 型宣言との照合、2026-11-26）
+- A-10 / A-11 を更新：`assistant.usage` の `reasoningTokens` を mapping に追加。per-call の reportedCost は `data.copilotUsage.totalNanoAiu`（型宣言「Total cost in nano-AI units for this request」）から取得し、`data.cost`（「Model multiplier cost for billing purposes」、experimental）は引き続き Nano AIU に変換しない。
+- `tool.execution_start` の `arguments` は型上 JsonValue であり、引き続き複写しない。

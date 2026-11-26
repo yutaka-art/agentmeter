@@ -24,6 +24,7 @@
     "pretest": "node scripts/clean.mjs .test-dist && tsc -p tsconfig.test.json",
     "test": "node --test \".test-dist/tests/**/*.test.js\"",
     "test:docker": "npm run pretest && node scripts/run-docker-tests.mjs",
+    "build:agent-worker": "node scripts/build-agent-worker.mjs",
     "check": "npm run typecheck && npm run lint && npm test && npm run build"
   },
   "devDependencies": {

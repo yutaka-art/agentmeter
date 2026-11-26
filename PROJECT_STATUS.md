@@ -1,4 +1,4 @@
-# Project Status — 2026-11-26（STEP 05-05b 更新）
+# Project Status — 2026-11-26（STEP 05-05c 更新）
 
 | Phase / STEP | 状態 | 根拠・制約 |
 |---|---|---|
@@ -9,7 +9,7 @@
 | 05-02 Project Bootstrap | 実装・検証完了 / Ownerレビュー待ち | v0.2.0基盤。Node 24.14.1 (Windows) で npm ci/typecheck/lint/test 28件/build 成功。Node 22・Linux/macOS 未検証。詳細 docs/development/bootstrap-decisions.md |
 | 05-03 Domain / Schema | 完了（Owner承認 2026-11-26） | canonical 型、JSON Schema 2020-12 ×8 + common、Ajv strict validator、意味検証。test 74件（Node 24）。詳細 docs/development/schema-decisions.md |
 | 05-04 Adapter | 完了（Owner承認 2026-11-26） | ports、mock adapter（12 behaviours）、contract test、Copilot mapping（証跡ベース、SDK 未導入）、diagnostics、redaction。test 111件（Node 24）。詳細 docs/development/adapter-decisions.md |
-| 05-05 Execution Guard | 進行中（a・b 完了 / b は Ownerレビュー待ち、c・d 未着手） | 05-05b：検証済み bundle 転送、fd 3 結果経路・nonce・期待テスト照合による独立評価、実 Docker 9件 PASS。05-05a：hardened docker run、Host watchdog（kill→inspect→rm→不在確認、不能なら halted）、実 Docker 8件 PASS。詳細 docs/development/guard-decisions.md。live coding は d まで不可 |
+| 05-05 Execution Guard | 進行中（a・b・c 完了 / c は Ownerレビュー待ち、d 未着手） | 05-05c：Agent Worker イメージ（CA + SDK 2.0.1）、stdin のみの認証情報受け渡しと残存 0 を実測。05-05b：検証済み bundle 転送、fd 3 結果経路・nonce・期待テスト照合による独立評価、実 Docker 9件 PASS。05-05a：hardened docker run、Host watchdog（kill→inspect→rm→不在確認、不能なら halted）、実 Docker 8件 PASS。詳細 docs/development/guard-decisions.md。live coding は d まで不可 |
 | 05-06〜17 | 未着手 | 実装計画参照 |
 
 ## GOの範囲
@@ -58,3 +58,9 @@ STDIO環境変数設定で成功したが実際のtransport確認未実施。CA�
 - 追加：`src/infrastructure/workspace/{candidate-bundle,safe-tree}.ts`、`src/infrastructure/evaluation/{evaluator-protocol,evaluator-runner}.ts`、`sandbox/evaluator/{harness,reporter}.cjs`。
 - 実測：unit 143件（pass 142、Windows で file symlink 作成権限なしのため 1件 skip）、実 Docker 17件 pass（05-05a 8件 + evaluator 9件、順次実行、残存コンテナ 0）。
 - 偽装（stdout・/proc・fd 3）、早期終了、無限ループ、harness kill、テスト上書きはいずれも passed にならないことを確認。
+
+## STEP 05-05c 結果（2026-11-26）
+- 追加：`sandbox/agent-worker/{Dockerfile,package.json,package-lock.json,worker.mjs}`、`scripts/build-agent-worker.mjs`（`npm run build:agent-worker`）、`tests/docker-agent-worker.test.ts`。
+- build 時のみネットワーク使用（Owner 承認）。実 PAT・live AI は未使用（ダミー値のみ）。
+- 実測：実 Docker 21件 pass（a 8 + b 9 + c 4）。SDK 稼働中に token が子プロセス env に入る既知リスクを実測で確認（stop 後 0）。
+- mapping を SDK 2.0.1 型宣言で照合し更新（reasoningTokens、per-call Nano AIU は copilotUsage.totalNanoAiu）。

@@ -8,10 +8,11 @@ import type { CallUsage, ReportedCost, TokenUsage, UsageCompleteness } from '../
  *
  * Provenance (docs/development/adapter-decisions.md): only shapes observed in the evidence are
  * mapped — `assistant.usage`, `tool.execution_start`, `session.error` events and the
- * `session.rpc.usage.getMetrics()` result (PoC v0.1.0 source and log-01). The SDK package is not
- * imported here; input is treated as untrusted `unknown` and parsed defensively. Anything not
- * evidenced is left unmapped instead of guessed. Re-verify against the SDK type declarations
- * when the Agent Worker image is built (STEP 05-05).
+ * `session.rpc.usage.getMetrics()` result (PoC v0.1.0 source and log-01), cross-checked against
+ * the SDK 2.0.1 declarations in the Agent Worker image (STEP 05-05c:
+ * dist/generated/session-events.d.ts, AssistantUsageData / AssistantUsageCopilotUsage).
+ * The SDK package is not imported here; input is treated as untrusted `unknown` and parsed
+ * defensively. Anything not evidenced is left unmapped instead of guessed.
  */
 
 type Json = Record<string, unknown>;
@@ -76,15 +77,16 @@ export function mapSdkEvent(raw: unknown, occurredAt: string | null = null): Map
         cacheRead: observedCount(data.cacheReadTokens),
         cacheWrite: observedCount(data.cacheWriteTokens),
         output: observedCount(data.outputTokens),
-        // Not observed on this event in the evidence.
-        reasoning: missing('not_collected'),
+        reasoning: observedCount(data.reasoningTokens),
       };
       const payload: Record<string, string | number | null> = { model };
-      for (const key of ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens'] as const) {
+      for (const key of ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens', 'reasoningTokens'] as const) {
         payload[key] = count(data[key]) ?? null;
       }
-      // `data.cost` is present in the evidence but its unit is not verified; it is not mapped to Nano AIU.
-      const reportedCost: ReportedCost = { unit: 'nano_aiu', amount: missing('unsupported') };
+      // `data.cost` is the model multiplier ("Model multiplier cost for billing purposes",
+      // experimental), not Nano AIU, and is not mapped. Per-request Nano AIU is
+      // `data.copilotUsage.totalNanoAiu` per the SDK 2.0.1 declarations.
+      const reportedCost: ReportedCost = { unit: 'nano_aiu', amount: nanoAiuFromSdk(asObject(data.copilotUsage)?.totalNanoAiu) };
       return { sdkType, event: { ...base, type: 'usage', payload }, observedModel: model, call: { model, tokens, reportedCost } };
     }
     case 'tool.execution_start':
