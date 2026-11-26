@@ -12,9 +12,8 @@ import { MockWorkspaceProvider } from '../../src/infrastructure/mock/mock-worksp
 import { HostCandidateTransfer } from '../../src/infrastructure/workspace/candidate-transfer.js';
 import { loadScenario } from '../../src/infrastructure/workspace/scenario-loader.js';
 import type { IndependentEvaluator } from '../../src/ports/evaluator/evaluator.js';
+import { snapshotRefs } from '../../src/infrastructure/storage/document-io.js';
 import { REPO_ROOT } from './paths.js';
-
-const HASH = 'a'.repeat(64);
 
 export async function b01Runtime(): Promise<{ runtime: ScenarioRuntime; reference: Buffer; partial: Buffer }> {
   const s = await loadScenario(resolve(REPO_ROOT, 'benchmarks'), 'B01');
@@ -52,6 +51,7 @@ export async function engineSetup(options: {
   models?: string[];
   settings?: Partial<PlanSettings>;
   failWorkspaceDestroy?: boolean;
+  experimentId?: string;
 }): Promise<EngineSetup> {
   const { runtime, reference, partial } = await b01Runtime();
   const clock = new FixedClock('2026-11-26T00:00:00.000Z', 3);
@@ -76,7 +76,9 @@ export async function engineSetup(options: {
   await adapter.initialize(new AbortController().signal);
   const modelIds = options.models ?? ['mock-model-a', 'mock-model-b'];
   const settings: PlanSettings = { timeoutSeconds: 1, evaluationTimeoutSeconds: 60, cacheStrategy: 'natural', requireUsage: false, budget: null, ...options.settings };
-  const experimentId = 'exp-engine-mock';
+  const experimentId = options.experimentId ?? 'exp-engine-mock';
+  const models: ModelSnapshot = { kind: 'agentmeter.model-snapshot', schemaVersion: 1, experimentId, capturedAt: '2026-11-26T00:00:00.000Z', origin: 'mock', models: DEFAULT_MOCK_MODELS };
+  const scenarioSnapshot: ScenarioSnapshot = { kind: 'agentmeter.scenario-snapshot', schemaVersion: 1, experimentId, capturedAt: '2026-11-26T00:00:00.000Z', origin: 'mock', scenarios: [runtime.definition] };
   const plan = createPlan({
     experimentId,
     createdAt: '2026-11-26T00:00:00.000Z',
@@ -87,10 +89,8 @@ export async function engineSetup(options: {
     strategy: 'balanced',
     seed: 1,
     settings,
-    snapshots: { models: { path: 'snapshots/models.json', sha256: HASH }, scenarios: { path: 'snapshots/scenarios.json', sha256: HASH } },
+    snapshots: snapshotRefs(models, scenarioSnapshot),
   });
-  const models: ModelSnapshot = { kind: 'agentmeter.model-snapshot', schemaVersion: 1, experimentId, capturedAt: '2026-11-26T00:00:00.000Z', origin: 'mock', models: DEFAULT_MOCK_MODELS };
-  const scenarioSnapshot: ScenarioSnapshot = { kind: 'agentmeter.scenario-snapshot', schemaVersion: 1, experimentId, capturedAt: '2026-11-26T00:00:00.000Z', origin: 'mock', scenarios: [runtime.definition] };
   return {
     workspaces,
     deps: { adapter, workspaces, transfer: new HostCandidateTransfer(), evaluator: (options.evaluator ?? referenceEvaluator)(reference), clock },

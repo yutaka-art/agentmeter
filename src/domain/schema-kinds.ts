@@ -11,6 +11,7 @@ export const SCHEMA_KINDS = {
   usage: 'agentmeter.usage',
   evaluation: 'agentmeter.evaluation',
   agentEvent: 'agentmeter.agent-event',
+  progress: 'agentmeter.progress',
 } as const;
 
 export type SchemaKeyName = keyof typeof SCHEMA_KINDS;
@@ -26,6 +27,7 @@ export const SUPPORTED_SCHEMA_VERSIONS: Readonly<Record<SchemaKind, readonly num
   'agentmeter.usage': [1],
   'agentmeter.evaluation': [1],
   'agentmeter.agent-event': [1],
+  'agentmeter.progress': [1],
 };
 
 export interface Versioned<K extends SchemaKind> {

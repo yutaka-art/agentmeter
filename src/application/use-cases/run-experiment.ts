@@ -17,6 +17,9 @@ import type { Clock } from '../../ports/clock/clock.js';
 import type { IndependentEvaluator } from '../../ports/evaluator/evaluator.js';
 import type { ExecutionOutcome, UsageSnapshot } from '../../ports/session/agent-session.js';
 import type { CandidateTransfer, WorkspaceFile, WorkspaceProvider } from '../../ports/workspace/workspace.js';
+import type { ResultRepository } from '../../ports/result-repository/result-repository.js';
+import type { ExperimentProgress } from '../../domain/benchmark/progress.js';
+import type { ArtifactRef } from '../../domain/benchmark/trial.js';
 
 /**
  * Benchmark Engine (benchmark-engine.md, ADR 036–047 range): runs an immutable plan strictly
@@ -43,6 +46,8 @@ export interface EngineDependencies {
   readonly transfer: CandidateTransfer;
   readonly evaluator: IndependentEvaluator;
   readonly clock: Clock;
+  /** When given, every trial is persisted as soon as it ends (partial results survive aborts). */
+  readonly repository?: ResultRepository;
 }
 
 export interface RunExperimentInput {
@@ -66,6 +71,7 @@ export const ABORT_REASONS = [
   'budget_untrackable',
   'configuration_error',
   'infrastructure_error',
+  'persistence_error',
 ] as const;
 export type AbortReason = (typeof ABORT_REASONS)[number];
 
@@ -83,6 +89,7 @@ interface TrialOutcome {
   readonly records: TrialRecords;
   readonly abort: AbortReason | null;
   readonly reportedCost: Observed<string>;
+  readonly artifacts: readonly WorkspaceFile[];
 }
 
 const withReason = <S extends string>(status: S, reason: string | null = null): StatusWithReason<S> => ({ status, reason });
@@ -102,13 +109,52 @@ function missingUsage(): UsageSnapshot {
 
 export async function runExperiment(deps: EngineDependencies, input: RunExperimentInput, signal: AbortSignal): Promise<ExperimentRun> {
   const { plan } = input;
-  const { clock } = deps;
+  const { clock, repository } = deps;
   const createdAt = clock.nowIso();
   const trials: TrialRecords[] = [];
   let abort: AbortReason | null = null;
   let spent = 0n;
 
-  for (const planned of plan.trials) {
+  const manifestWith = (status: ExperimentStatus): ExperimentManifest => ({
+    kind: 'agentmeter.manifest',
+    schemaVersion: 1,
+    experimentId: plan.experimentId,
+    origin: input.origin,
+    agentmeterVersion: input.agentmeterVersion,
+    createdAt,
+    updatedAt: clock.nowIso(),
+    status,
+    environment: input.environment,
+  });
+  const progressWith = (status: ExperimentStatus): ExperimentProgress => ({
+    kind: 'agentmeter.progress',
+    schemaVersion: 1,
+    experimentId: plan.experimentId,
+    updatedAt: clock.nowIso(),
+    status,
+    plannedTrials: plan.trials.length,
+    completedTrialIds: trials.map((t) => t.result.trialId),
+    abortReason: abort,
+  });
+  const persist = async (action: () => Promise<void>): Promise<boolean> => {
+    if (repository === undefined) return true;
+    try {
+      await action();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const created = await persist(() =>
+    (repository as ResultRepository).createExperiment(
+      { manifest: manifestWith('running'), plan, models: input.models, scenarios: input.scenarioSnapshot },
+      progressWith('running'),
+    ),
+  );
+  if (!created) abort = 'persistence_error';
+
+  for (const planned of abort === null ? plan.trials : []) {
     if (signal.aborted) {
       abort = 'cancelled';
       break;
@@ -120,6 +166,17 @@ export async function runExperiment(deps: EngineDependencies, input: RunExperime
     }
     const outcome = await runTrial(deps, input, planned, signal);
     trials.push(outcome.records);
+    const repo = repository;
+    if (
+      repo !== undefined &&
+      !(await persist(async () => {
+        await repo.saveTrial(plan.experimentId, outcome.records, outcome.artifacts);
+        await repo.updateProgress(progressWith('running'));
+      }))
+    ) {
+      abort = 'persistence_error';
+      break;
+    }
     if (budget !== null) {
       if (isObserved(outcome.reportedCost)) spent += nanoAiuToBigInt(outcome.reportedCost.value);
       else if (outcome.abort === null) {
@@ -134,17 +191,14 @@ export async function runExperiment(deps: EngineDependencies, input: RunExperime
   }
 
   const status: ExperimentStatus = abort === null ? 'completed' : trials.length > 0 ? 'incomplete' : 'aborted';
-  const manifest: ExperimentManifest = {
-    kind: 'agentmeter.manifest',
-    schemaVersion: 1,
-    experimentId: plan.experimentId,
-    origin: input.origin,
-    agentmeterVersion: input.agentmeterVersion,
-    createdAt,
-    updatedAt: clock.nowIso(),
-    status,
-    environment: input.environment,
-  };
+  const manifest = manifestWith(status);
+  if (created && repository !== undefined) {
+    const finished = await persist(async () => {
+      await repository.updateProgress(progressWith(status));
+      await repository.updateManifest(manifest);
+    });
+    if (!finished && abort === null) abort = 'persistence_error';
+  }
   return {
     records: { manifest, plan, models: input.models, scenarios: input.scenarioSnapshot, trials },
     summary: { planned: plan.trials.length, attempted: trials.length, notStarted: plan.trials.length - trials.length, abortReason: abort },
@@ -182,6 +236,8 @@ async function runTrial(deps: EngineDependencies, input: RunExperimentInput, pla
   let evaluation: EvaluationRecord | undefined;
   let abort: AbortReason | null = null;
   let recorder: EventRecorder | null = null;
+  let artifacts: readonly WorkspaceFile[] = [];
+  let artifactRefs: ArtifactRef[] = [];
 
   let endWorkspace = span();
   const workspace = await deps.workspaces.create(scenario.fixture, signal).catch(() => null);
@@ -276,6 +332,8 @@ async function runTrial(deps: EngineDependencies, input: RunExperimentInput, pla
       return await cleanupAndFinish();
     }
 
+    artifacts = inspection.candidate;
+    artifactRefs = inspection.candidateDigests.map((d) => ({ path: `artifacts/${d.path}`, sha256: d.sha256, sizeBytes: d.sizeBytes }));
     const endEvaluation = span();
     const verdict = await deps.evaluator.evaluate(
       { scenarioId: scenario.definition.scenarioId, candidate: inspection.candidate, trustedTests: scenario.evaluationTests, expectedTests: scenario.expectedTests, deadlineMs: scenario.evaluationTimeoutSeconds * 1000 },
@@ -334,7 +392,7 @@ async function runTrial(deps: EngineDependencies, input: RunExperimentInput, pla
       },
       effort: { requested: configuration?.effort ?? null, ...(outcome?.effort ?? { applied: null, observed: null, status: 'unverified' as const }) },
       timing: { startedAt, completedAt, durationsMs: { ...durations, total } },
-      artifacts: [],
+      artifacts: artifactRefs,
     };
     const usageRecord: UsageRecord = {
       kind: 'agentmeter.usage',
@@ -348,6 +406,7 @@ async function runTrial(deps: EngineDependencies, input: RunExperimentInput, pla
       records: { result, usage: usageRecord, evaluation, events: recorder?.events ?? [] },
       abort: finalAbort,
       reportedCost: usage.reportedCost.amount,
+      artifacts,
     };
   }
 }

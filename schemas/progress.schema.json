@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentmeter.invalid/schemas/progress.schema.json",
+  "title": "AgentMeter run progress (progress.json)",
+  "type": "object",
+  "properties": {
+    "kind": { "type": "string", "const": "agentmeter.progress" },
+    "schemaVersion": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+    "experimentId": { "$ref": "common.schema.json#/$defs/experimentId" },
+    "updatedAt": { "$ref": "common.schema.json#/$defs/dateTime" },
+    "status": { "type": "string", "enum": ["planned", "running", "completed", "incomplete", "aborted"] },
+    "plannedTrials": { "type": "integer", "minimum": 0, "maximum": 20 },
+    "completedTrialIds": {
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/trialId" },
+      "maxItems": 20,
+      "uniqueItems": true
+    },
+    "abortReason": { "oneOf": [{ "type": "string", "pattern": "^[a-z][a-z_]{0,63}$" }, { "type": "null" }] }
+  },
+  "required": ["kind", "schemaVersion", "experimentId", "updatedAt", "status", "plannedTrials", "completedTrialIds", "abortReason"],
+  "additionalProperties": false
+}

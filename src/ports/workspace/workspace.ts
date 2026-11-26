@@ -29,6 +29,8 @@ export interface CandidateInspection {
   readonly modified: readonly string[];
   /** Allowed-path files to hand to the evaluator. */
   readonly candidate: readonly WorkspaceFile[];
+  /** Digests of `candidate`, for artifact references. */
+  readonly candidateDigests: readonly { readonly path: string; readonly sha256: string; readonly sizeBytes: number }[];
 }
 
 /** Validates an exported workspace against the trusted baseline. */

@@ -7,7 +7,7 @@
 // network behind the egress allowlist proxy, workspace-only read/write permissions, shell / MCP /
 // URL denied, export validated on the host, independent evaluation in a network-less evaluator.
 // The PAT is typed into a hidden prompt, kept in this process only and passed via stdin.
-// Results are printed (persistence is STEP 05-07). Revoke the PAT afterwards.
+// Results are saved under agentmeter-results/<experiment-id>/ (git-ignored) and printed. Revoke the PAT afterwards.
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -28,10 +28,12 @@ const { runExperiment } = await import(dist('application/use-cases/run-experimen
 const { checkExperimentConsistency } = await import(dist('domain/benchmark/consistency.js'));
 const { redactSecrets } = await import(dist('infrastructure/telemetry/redact.js'));
 const { VERSION } = await import(dist('version.js'));
+const { FileResultRepository } = await import(dist('infrastructure/storage/file-result-repository.js'));
+const { SchemaValidator, loadSchemaSet } = await import(dist('infrastructure/storage/schema-validator.js'));
+const { snapshotRefs } = await import(dist('infrastructure/storage/document-io.js'));
 
 const NODE_IMAGE = 'node@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb';
 const WORKER_TAG = 'agentmeter-agent-worker:0.2.0-dev';
-const HASH0 = '0'.repeat(64);
 
 const { values } = parseArgs({ options: { 'accept-risk': { type: 'boolean' }, model: { type: 'string' } }, strict: true });
 if (values['accept-risk'] !== true) {
@@ -123,6 +125,8 @@ try {
   const scenario = await loadScenario(resolve(root, 'benchmarks'), 'B01');
   const now = () => new Date().toISOString();
   const experimentId = `exp-${now().replace(/[-:.TZ]/g, '').slice(0, 14)}-live-b01`;
+  const modelSnapshot = { kind: 'agentmeter.model-snapshot', schemaVersion: 1, experimentId, capturedAt: now(), origin: 'live', models };
+  const scenarioSnapshot = { kind: 'agentmeter.scenario-snapshot', schemaVersion: 1, experimentId, capturedAt: now(), origin: 'live', scenarios: [scenario.definition] };
   const plan = createPlan({
     experimentId,
     createdAt: now(),
@@ -133,24 +137,28 @@ try {
     strategy: 'balanced',
     seed: 1,
     settings: { timeoutSeconds: scenario.definition.timeoutSeconds, evaluationTimeoutSeconds: scenario.evaluationTimeoutSeconds, cacheStrategy: 'natural', requireUsage: true, budget: null },
-    snapshots: { models: { path: 'snapshots/models.json', sha256: HASH0 }, scenarios: { path: 'snapshots/scenarios.json', sha256: HASH0 } },
+    snapshots: snapshotRefs(modelSnapshot, scenarioSnapshot),
   });
   const clock = { nowIso: now, monotonicMs: () => performance.now() };
   const evaluator = new ContainerEvaluator(guard, await loadHarnessSources(resolve(root, 'sandbox')), NODE_IMAGE);
+  const resultsDir = resolve(root, 'agentmeter-results');
+  const repository = new FileResultRepository(resultsDir, new SchemaValidator(await loadSchemaSet(resolve(root, 'schemas'))));
   const run = await runExperiment(
-    { adapter, workspaces, transfer: new HostCandidateTransfer(), evaluator, clock },
+    { adapter, workspaces, transfer: new HostCandidateTransfer(), evaluator, clock, repository },
     {
       plan,
       origin: 'live',
       agentmeterVersion: VERSION,
       environment: { platform: process.platform, arch: process.arch, nodeVersion: process.version, adapter: 'copilot', sdkVersion: '2.0.1' },
-      models: { kind: 'agentmeter.model-snapshot', schemaVersion: 1, experimentId, capturedAt: now(), origin: 'live', models },
-      scenarioSnapshot: { kind: 'agentmeter.scenario-snapshot', schemaVersion: 1, experimentId, capturedAt: now(), origin: 'live', scenarios: [scenario.definition] },
+      models: modelSnapshot,
+      scenarioSnapshot,
       scenarios: new Map([['B01', { definition: scenario.definition, prompt: scenario.prompt, fixture: scenario.fixture, evaluationTests: scenario.evaluationTests, expectedTests: scenario.expectedTests, evaluationTimeoutSeconds: scenario.evaluationTimeoutSeconds, readablePaths: scenario.readablePaths }]]),
     },
     controller.signal,
   );
   report.summary = run.summary;
+  report.savedTo = `agentmeter-results/${experimentId}`;
+  report.reloadIssues = (await repository.load(experimentId)).issues;
   report.consistencyIssues = checkExperimentConsistency(run.records);
   report.trials = run.records.trials.map((t) => ({
     trialId: t.result.trialId,

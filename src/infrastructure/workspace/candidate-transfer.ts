@@ -15,14 +15,16 @@ export class HostCandidateTransfer implements CandidateTransfer {
   inspect(baseline: readonly WorkspaceFile[], exported: readonly WorkspaceFile[], allowedPaths: readonly string[]): CandidateInspection {
     const bundle = toBundle(exported);
     const issues = validateBundle(bundle, this.#limits).map((i) => i.code);
-    if (issues.length > 0) return { issues, unauthorized: [], modified: [], candidate: [] };
+    if (issues.length > 0) return { issues, unauthorized: [], modified: [], candidate: [], candidateDigests: [] };
     const report = compareWithBaseline(digestBundle(toBundle(baseline)), digestBundle(bundle), allowedPaths);
     const allowed = new Set(allowedPaths);
+    const candidate = exported.filter((f) => allowed.has(f.path));
     return {
       issues: [],
       unauthorized: report.unauthorized,
       modified: report.modified,
-      candidate: exported.filter((f) => allowed.has(f.path)),
+      candidate,
+      candidateDigests: digestBundle(toBundle(candidate)),
     };
   }
 }
