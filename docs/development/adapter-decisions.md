@@ -29,3 +29,5 @@ agent-adapter.md（ADR 025〜035 の範囲）、isolation-policy.md、threat-mod
 ## 05-05c での更新（SDK 2.0.1 型宣言との照合、2026-11-26）
 - A-10 / A-11 を更新：`assistant.usage` の `reasoningTokens` を mapping に追加。per-call の reportedCost は `data.copilotUsage.totalNanoAiu`（型宣言「Total cost in nano-AI units for this request」）から取得し、`data.cost`（「Model multiplier cost for billing purposes」、experimental）は引き続き Nano AIU に変換しない。
 - `tool.execution_start` の `arguments` は型上 JsonValue であり、引き続き複写しない。
+
+- 2026-11-26（live B01 2回目後）：`tool.execution_start` の `toolName`（built-in 名、`^[A-Za-z0-9_.:-]{1,64}$` のみ）を `tool.started` payload に記録。`arguments` は引き続き記録しない。

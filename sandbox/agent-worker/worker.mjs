@@ -216,7 +216,7 @@ async function coding(sdk, token, request) {
             result.events.push({
               at: new Date().toISOString(),
               type: 'agentmeter.permission',
-              data: { kind: decision.kind, decision: decision.allow ? 'approved' : 'denied', path: decision.path },
+              data: { kind: decision.kind, decision: decision.allow ? 'approved' : 'denied', path: decision.path, requested: decision.requested },
             });
             return decision.allow ? { kind: 'approve-once' } : { kind: 'reject', feedback: 'Not permitted by the AgentMeter benchmark policy.' };
           },

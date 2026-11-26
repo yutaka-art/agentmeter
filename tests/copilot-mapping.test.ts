@@ -102,7 +102,8 @@ describe('SDK event mapping', () => {
 
   it('maps tool starts and session errors without copying arguments or messages', () => {
     const tool = mapSdkEvent({ type: 'tool.execution_start', data: { toolName: 'shell', arguments: 'cat ~/.ssh/id_rsa' } });
-    assert.deepEqual(tool.event?.payload, {});
+    assert.deepEqual(tool.event?.payload, { toolName: 'shell' });
+    assert.equal(JSON.stringify(tool.event).includes('id_rsa'), false);
     assert.equal(tool.event.type, 'tool.started');
     const error = mapSdkEvent({ type: 'session.error', data: { message: 'token ghp_abcdefghijklmnopqrstuvwxyz0123' } });
     assert.equal(JSON.stringify(error.event).includes('ghp_'), false);

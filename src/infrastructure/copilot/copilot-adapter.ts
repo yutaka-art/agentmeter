@@ -266,7 +266,8 @@ class CopilotSession implements AgentSession {
     const occurredAt = typeof event.at === 'string' && /Z$/.test(event.at) ? event.at : null;
     if (event.type === 'agentmeter.permission') {
       const data = event.data ?? {};
-      const payload = { kind: typeof data.kind === 'string' ? data.kind : 'unknown', path: typeof data.path === 'string' ? data.path : null };
+      const safe = (v: unknown) => (typeof v === 'string' && /^[A-Za-z0-9._/-]{1,255}$/.test(v) ? v : null);
+      const payload = { kind: typeof data.kind === 'string' ? data.kind : 'unknown', path: safe(data.path), requested: safe(data.requested) };
       this.#emitRaw({ type: 'permission.requested', source: 'sdk', occurredAt, correlationId: null, payload });
       this.#emitRaw({ type: 'permission.resolved', source: 'harness', occurredAt, correlationId: null, payload: { ...payload, decision: data.decision === 'approved' ? 'approved' : 'denied' } });
       return;

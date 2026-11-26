@@ -89,9 +89,11 @@ export function mapSdkEvent(raw: unknown, occurredAt: string | null = null): Map
       const reportedCost: ReportedCost = { unit: 'nano_aiu', amount: nanoAiuFromSdk(asObject(data.copilotUsage)?.totalNanoAiu) };
       return { sdkType, event: { ...base, type: 'usage', payload }, observedModel: model, call: { model, tokens, reportedCost } };
     }
-    case 'tool.execution_start':
-      // Tool name/arguments are not copied: they may contain prompt-derived or sensitive text.
-      return { sdkType, event: { ...base, type: 'tool.started', payload: {} }, observedModel: null, call: null };
+    case 'tool.execution_start': {
+      // Only the built-in tool name is kept; arguments are never copied (may contain prompt-derived text).
+      const toolName = typeof data.toolName === 'string' && /^[A-Za-z0-9_.:-]{1,64}$/.test(data.toolName) ? data.toolName : null;
+      return { sdkType, event: { ...base, type: 'tool.started', payload: { toolName } }, observedModel: null, call: null };
+    }
     case 'session.error':
       // Error messages are not copied verbatim; diagnostics sanitize separately.
       return { sdkType, event: { ...base, type: 'error', payload: { origin: 'session.error' } }, observedModel: null, call: null };
