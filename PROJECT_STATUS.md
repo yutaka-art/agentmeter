@@ -8,7 +8,7 @@
 | 05-01 Isolation Technical Spike | 9/9 完了（8実行＋最終判定） | Owner GO承認、一般公開は未承認 |
 | 05-02 Project Bootstrap | 実装・検証完了 / Ownerレビュー待ち | v0.2.0基盤。Node 24.14.1 (Windows) で npm ci/typecheck/lint/test 28件/build 成功。Node 22・Linux/macOS 未検証。詳細 docs/development/bootstrap-decisions.md |
 | 05-03 Domain / Schema | 完了（Owner承認 2026-11-26） | canonical 型、JSON Schema 2020-12 ×8 + common、Ajv strict validator、意味検証。test 74件（Node 24）。詳細 docs/development/schema-decisions.md |
-| 05-04 Adapter | 実装・検証完了 / Ownerレビュー待ち | ports、mock adapter（12 behaviours）、contract test、Copilot mapping（証跡ベース、SDK 未導入）、diagnostics、redaction。test 111件（Node 24）。詳細 docs/development/adapter-decisions.md |
+| 05-04 Adapter | 完了（Owner承認 2026-11-26） | ports、mock adapter（12 behaviours）、contract test、Copilot mapping（証跡ベース、SDK 未導入）、diagnostics、redaction。test 111件（Node 24）。詳細 docs/development/adapter-decisions.md |
 | 05-05〜17 | 未着手 | 実装計画参照。05-05 は Owner 承認後に開始 |
 
 ## GOの範囲
@@ -44,6 +44,6 @@ STDIO環境変数設定で成功したが実際のtransport確認未実施。CA�
 
 ## STEP 05-04 結果（2026-11-26）
 - 追加：`src/ports/{agent-adapter,session,clock}`、`src/domain/errors/agent-adapter-error.ts`、`EventRecorder`、`src/infrastructure/mock/`（mock adapter、FixedClock）、`src/infrastructure/copilot/`（SDK event / usage metrics mapping、diagnostics）、`src/infrastructure/telemetry/redact.ts`、`tests/support/adapter-contract.ts`。
-- SDK は Host に未導入（案 A、Owner 回答待ち）。mapping は証跡で確認できた形のみ。
+- SDK は Host に未導入（案 A、Owner 承認 2026-11-26）。mapping は証跡で確認できた形のみ。
 - 実測：Node v24.14.1 / Windows で `npm run check` 成功、test 111件 pass。ネットワーク・live AI・PAT 使用なし。
 - 未実装：実 CopilotAgentAdapter、Worker probe、workspace port（05-05 以降）。

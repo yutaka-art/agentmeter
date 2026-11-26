@@ -4,7 +4,7 @@ agent-adapter.md（ADR 025〜035 の範囲）、isolation-policy.md、threat-mod
 
 | # | 判断 | 理由 | 状態 |
 |---|---|---|---|
-| A-1 | SDK `@microsoft/copilot-sdk@2.0.1` は Host repo に導入しない（案 A）。mapping は証跡で確認できた形のみを `unknown` 入力から防御的に解析する純粋関数。実 SDK 型との照合は 05-05 の Agent Worker イメージ構築時 | SDK と PAT は Agent Worker 内だけに置く設計。Host にネイティブ runtime / FFI を入れない | 推奨案で進行（Owner 回答待ち）。B を選ぶ場合は 05-05 冒頭で導入 |
+| A-1 | SDK `@microsoft/copilot-sdk@2.0.1` は Host repo に導入しない（案 A）。mapping は証跡で確認できた形のみを `unknown` 入力から防御的に解析する純粋関数。実 SDK 型との照合は 05-05 の Agent Worker イメージ構築時 | SDK と PAT は Agent Worker 内だけに置く設計。Host にネイティブ runtime / FFI を入れない | Owner承認済み（2026-11-26、推奨案 A） |
 | A-2 | ports：`AgentAdapter`（initialize / diagnose / listModels / getCapabilities / createSession / dispose）、`AgentSession`（execute(signal) / onEvent→unsubscribe / getUsage / abort / dispose）。SDK 型は露出しない | 設計どおり | 提案 |
 | A-3 | 契約違反・fail closed（未知モデル、明示 effort 非対応/未検証、chat に workspace、coding に workspace なし、timeout 不正、二重 execute、dispose 後使用）は `AgentAdapterError` の promise rejection。実行中の失敗は `ExecutionOutcome.status`（例外にしない） | 「明示設定非対応なら失敗」、エラーと結果状態の分離 | 提案 |
 | A-4 | 1 session = 1 prompt（2回目は `session_busy`） | 試行ごとに session 新規作成（engine 設計） | 提案 |
