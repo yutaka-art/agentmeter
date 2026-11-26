@@ -1,6 +1,7 @@
 import type { ExperimentRecords, TrialRecords } from '../../domain/benchmark/consistency.js';
 import type { ExperimentManifest } from '../../domain/benchmark/manifest.js';
 import type { ExperimentProgress } from '../../domain/benchmark/progress.js';
+import type { CostAnalysis } from '../../domain/cost/cost-analyzer.js';
 import type { ValidationIssue } from '../../domain/errors/validation-issue.js';
 import type { WorkspaceFile } from '../workspace/workspace.js';
 
@@ -16,6 +17,12 @@ export interface ResultRepository {
   saveTrial(experimentId: string, trial: TrialRecords, artifacts: readonly WorkspaceFile[]): Promise<void>;
   updateProgress(progress: ExperimentProgress): Promise<void>;
   updateManifest(manifest: ExperimentManifest): Promise<void>;
+}
+
+/** Regenerable analysis documents under `analysis/` (replaced atomically). */
+export interface AnalysisStore {
+  writeCostAnalysis(analysis: CostAnalysis): Promise<void>;
+  readCostAnalysis(experimentId: string): Promise<CostAnalysis | null>;
 }
 
 export interface StoredExperimentSummary {

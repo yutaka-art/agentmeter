@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentmeter.invalid/schemas/cost-analysis.schema.json",
+  "title": "AgentMeter cost analysis (analysis/cost-analysis.json, regenerable)",
+  "type": "object",
+  "properties": {
+    "kind": { "type": "string", "const": "agentmeter.cost-analysis" },
+    "schemaVersion": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+    "experimentId": { "$ref": "common.schema.json#/$defs/experimentId" },
+    "generatedAt": { "$ref": "common.schema.json#/$defs/dateTime" },
+    "unit": { "type": "string", "const": "nano_aiu" },
+    "rule": {
+      "type": "object",
+      "properties": {
+        "ruleId": { "$ref": "common.schema.json#/$defs/shortText" },
+        "ruleVersion": { "type": "integer", "minimum": 1 },
+        "applicability": { "type": "string", "enum": ["verified", "empirical", "unknown"] },
+        "validatedModels": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/modelId" }, "maxItems": 100, "uniqueItems": true }
+      },
+      "required": ["ruleId", "ruleVersion", "applicability", "validatedModels"],
+      "additionalProperties": false
+    },
+    "trials": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/trialCost" } },
+    "configurations": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/configurationCost" } }
+  },
+  "required": ["kind", "schemaVersion", "experimentId", "generatedAt", "unit", "rule", "trials", "configurations"],
+  "additionalProperties": false,
+  "$defs": {
+    "nullableNanoAiu": { "oneOf": [{ "$ref": "common.schema.json#/$defs/nanoAiu" }, { "type": "null" }] },
+    "signedInteger": { "type": "string", "pattern": "^(0|-?[1-9][0-9]*)$", "maxLength": 41 },
+    "ratio": { "oneOf": [{ "type": "number", "minimum": 0, "maximum": 1 }, { "type": "null" }] },
+    "trialCost": {
+      "type": "object",
+      "properties": {
+        "trialId": { "$ref": "common.schema.json#/$defs/trialId" },
+        "configurationId": { "$ref": "common.schema.json#/$defs/configurationId" },
+        "reported": {
+          "type": "object",
+          "properties": {
+            "status": { "type": "string", "enum": ["complete", "incomplete", "missing"] },
+            "amount": { "$ref": "#/$defs/nullableNanoAiu" }
+          },
+          "required": ["status", "amount"],
+          "additionalProperties": false
+        },
+        "recalculated": {
+          "type": "object",
+          "properties": {
+            "status": { "type": "string", "enum": ["calculated", "incomplete", "unsupported", "invalid"] },
+            "applicability": { "type": "string", "enum": ["verified", "empirical", "unknown"] },
+            "ruleId": { "$ref": "common.schema.json#/$defs/shortText" },
+            "ruleVersion": { "type": "integer", "minimum": 1 },
+            "basis": { "type": "string", "enum": ["per_call", "totals", "none"] },
+            "total": { "$ref": "#/$defs/nullableNanoAiu" },
+            "breakdown": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "uncachedInput": { "$ref": "common.schema.json#/$defs/nanoAiu" },
+                    "cacheRead": { "$ref": "common.schema.json#/$defs/nanoAiu" },
+                    "cacheWrite": { "$ref": "common.schema.json#/$defs/nanoAiu" },
+                    "output": { "$ref": "common.schema.json#/$defs/nanoAiu" }
+                  },
+                  "required": ["uncachedInput", "cacheRead", "cacheWrite", "output"],
+                  "additionalProperties": false
+                },
+                { "type": "null" }
+              ]
+            },
+            "warnings": { "type": "array", "items": { "type": "string", "maxLength": 200 }, "maxItems": 20 }
+          },
+          "required": ["status", "applicability", "ruleId", "ruleVersion", "basis", "total", "breakdown", "warnings"],
+          "additionalProperties": false
+        },
+        "reconciliation": {
+          "type": "object",
+          "properties": {
+            "status": { "type": "string", "enum": ["matched", "mismatch", "incomplete", "unsupported", "unavailable", "invalid"] },
+            "difference": { "oneOf": [{ "$ref": "#/$defs/signedInteger" }, { "type": "null" }] }
+          },
+          "required": ["status", "difference"],
+          "additionalProperties": false
+        },
+        "cacheReadRatio": { "$ref": "#/$defs/ratio" }
+      },
+      "required": ["trialId", "configurationId", "reported", "recalculated", "reconciliation", "cacheReadRatio"],
+      "additionalProperties": false
+    },
+    "configurationCost": {
+      "type": "object",
+      "properties": {
+        "configurationId": { "$ref": "common.schema.json#/$defs/configurationId" },
+        "attempted": { "type": "integer", "minimum": 0 },
+        "withReportedCost": { "type": "integer", "minimum": 0 },
+        "reportedCoverage": { "$ref": "#/$defs/ratio" },
+        "reportedTotal": { "$ref": "#/$defs/nullableNanoAiu" },
+        "reportedKnownSubtotal": { "$ref": "common.schema.json#/$defs/nanoAiu" },
+        "eligiblePassed": { "type": "integer", "minimum": 0 },
+        "costPerSuccess": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "quotient": { "$ref": "common.schema.json#/$defs/nanoAiu" },
+                "remainder": { "$ref": "common.schema.json#/$defs/nanoAiu" }
+              },
+              "required": ["quotient", "remainder"],
+              "additionalProperties": false
+            },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["configurationId", "attempted", "withReportedCost", "reportedCoverage", "reportedTotal", "reportedKnownSubtotal", "eligiblePassed", "costPerSuccess"],
+      "additionalProperties": false
+    }
+  }
+}

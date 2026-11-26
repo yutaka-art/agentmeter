@@ -132,6 +132,18 @@ describe('file result repository', () => {
     assert.deepEqual([run.summary.attempted, run.summary.abortReason], [1, 'persistence_error']);
   });
 
+  it('stores regenerable cost analysis under analysis/', async () => {
+    const { analyzeCost } = await import('../src/domain/cost/cost-analyzer.js');
+    const { run, repository, experimentId, dir } = await persistedRun({ models: ['mock-model-a'], trials: 1 });
+    assert.equal(await repository.readCostAnalysis(experimentId), null);
+    const analysis = analyzeCost(run.records, '2026-11-26T10:00:00.000Z');
+    await repository.writeCostAnalysis(analysis);
+    await repository.writeCostAnalysis({ ...analysis, generatedAt: '2026-11-26T11:00:00.000Z' });
+    assert.equal((await repository.readCostAnalysis(experimentId))?.generatedAt, '2026-11-26T11:00:00.000Z');
+    assert.deepEqual(await readdir(join(dir, 'analysis')), ['cost-analysis.json']);
+    assert.deepEqual((await repository.load(experimentId)).issues, []);
+  });
+
   it('hashes documents exactly as they are serialized', () => {
     const doc = { b: 1, a: [1, 2] };
     assert.equal(serializeDocument(doc), '{\n  "b": 1,\n  "a": [\n    1,\n    2\n  ]\n}\n');

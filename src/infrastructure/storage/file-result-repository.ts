@@ -9,7 +9,8 @@ import type { ExperimentProgress } from '../../domain/benchmark/progress.js';
 import type { ValidationIssue } from '../../domain/errors/validation-issue.js';
 import type { AgentEvent } from '../../domain/profiling/agent-event.js';
 import type { SchemaKind } from '../../domain/schema-kinds.js';
-import type { LoadedExperiment, ResultReader, ResultRepository, StoredExperimentSummary } from '../../ports/result-repository/result-repository.js';
+import type { AnalysisStore, LoadedExperiment, ResultReader, ResultRepository, StoredExperimentSummary } from '../../ports/result-repository/result-repository.js';
+import type { CostAnalysis } from '../../domain/cost/cost-analyzer.js';
 import type { WorkspaceFile } from '../../ports/workspace/workspace.js';
 import type { DocumentByKind, SchemaValidator } from './schema-validator.js';
 import { SNAPSHOT_PATHS, documentSha256, hasReservedSegment, serializeDocument } from './document-io.js';
@@ -35,7 +36,7 @@ const TRIAL_ID = /^trial-[0-9]{3,6}$/;
  *   components inside the root are rejected; Windows reserved names are refused.
  * - Every document is schema-validated before writing and after reading.
  */
-export class FileResultRepository implements ResultRepository, ResultReader {
+export class FileResultRepository implements ResultRepository, ResultReader, AnalysisStore {
   readonly #root: string;
   readonly #validator: SchemaValidator;
 
@@ -97,6 +98,16 @@ export class FileResultRepository implements ResultRepository, ResultReader {
 
   async updateManifest(manifest: ExperimentManifest): Promise<void> {
     await this.#writeDocument(this.#experimentId(manifest.experimentId), 'manifest.json', 'agentmeter.manifest', manifest, 'mutable');
+  }
+
+  async writeCostAnalysis(analysis: CostAnalysis): Promise<void> {
+    const id = this.#experimentId(analysis.experimentId);
+    await this.#readDocument(id, 'manifest.json', 'agentmeter.manifest'); // the experiment must exist
+    await this.#writeDocument(id, 'analysis/cost-analysis.json', 'agentmeter.cost-analysis', analysis, 'mutable');
+  }
+
+  async readCostAnalysis(experimentId: string): Promise<CostAnalysis | null> {
+    return (await this.#readOptional(this.#experimentId(experimentId), 'analysis/cost-analysis.json', 'agentmeter.cost-analysis')) ?? null;
   }
 
   // ---------- reading ----------

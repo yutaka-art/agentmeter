@@ -1,4 +1,4 @@
-# Project Status — 2026-11-26（STEP 05-07 完了）
+# Project Status — 2026-11-26（STEP 05-08 更新）
 
 | Phase / STEP | 状態 | 根拠・制約 |
 |---|---|---|
@@ -12,7 +12,8 @@
 | 05-05 Execution Guard | a〜d 完了、実 PAT live check 成功（2026-11-26 Owner 実行） | 05-05d：internal network + 自作 allowlist proxy、迂回テスト全拒否、実 Docker 29件 PASS。05-05c：Agent Worker イメージ（CA + SDK 2.0.1）、stdin のみの認証情報受け渡しと残存 0 を実測。05-05b：検証済み bundle 転送、fd 3 結果経路・nonce・期待テスト照合による独立評価、実 Docker 9件 PASS。05-05a：hardened docker run、Host watchdog（kill→inspect→rm→不在確認、不能なら halted）、実 Docker 8件 PASS。詳細 docs/development/guard-decisions.md。live coding は d まで不可 |
 | 05-06 Engine / B01 | 完了 / Ownerレビュー待ち（live B01 PASSED 12/12、2026-11-26） | B01 シナリオ + 校正、不変 plan、Engine（mock end-to-end、実 evaluator end-to-end）。詳細 docs/development/engine-decisions.md |
 | 05-07 Persistence / PoC Import | 完了（Owner承認 2026-11-26） | ファイル result store（原子的・不変・安全パス・検証）、Engine の逐次保存。詳細 docs/development/persistence-decisions.md |
-| 05-08〜17 | 未着手 | 実装計画参照 |
+| 05-08 Cost Analyzer | 実装完了 / Ownerレビュー待ち | reported / recalculated 分離、empirical-normal-v1（per call、BigInt）、照合、coverage、cost per success。詳細 docs/development/cost-decisions.md |
+| 05-09〜17 | 未着手 | 実装計画参照 |
 
 ## GOの範囲
 技術成立性：Docker Linux amd64、SDK起動、明示PATによる認証、30モデル取得、1回の固定モデル推論、独立評価の基本例、cgroup制限、強制停止。実際に本体が実装済みという意味ではない。Agent Workerの外部通信がbridgeだったため、allowlistは未検証。Evaluatorは単純な候補2件であり悪意ある出力偽装対策は未検証。
