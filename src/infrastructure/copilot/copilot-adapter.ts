@@ -51,6 +51,7 @@ interface WorkerCoding {
   readonly export?: { files?: { path: string; contentBase64: string }[]; issues?: { code: string; path: string | null }[] } | null;
   readonly toolNames?: string[];
   readonly stop?: string;
+  readonly responseExcerpt?: string | null;
 }
 
 interface WorkerRun {
@@ -251,7 +252,8 @@ class CopilotSession implements AgentSession {
       return { status: 'policy_violation', reason: `unsafe workspace export: ${(coding.export?.issues ?? []).map((i) => i.code).join(', ')}`, responseText: null, observedModels: this.#observed(), effort };
     }
     const status = EXECUTION_STATUSES.has(coding.status ?? '') ? (coding.status as ExecutionOutcome['status']) : 'error';
-    return { status, reason: coding.reason ?? null, responseText: null, observedModels: this.#observed(), effort };
+    const responseText = typeof coding.responseExcerpt === 'string' ? coding.responseExcerpt : null;
+    return { status, reason: coding.reason ?? null, responseText, observedModels: this.#observed(), effort };
   }
 
   #observed(): string[] {

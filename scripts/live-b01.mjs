@@ -98,6 +98,19 @@ const adapter = new CopilotAgentAdapter({
   tokenProvider: () => Promise.resolve(token),
   workspaces,
 });
+// Capture the agent's final message (untrusted model output) for the diagnostic report only.
+const responses = new Map();
+const createSession = adapter.createSession.bind(adapter);
+adapter.createSession = async (config, signal) => {
+  const session = await createSession(config, signal);
+  const execute = session.execute.bind(session);
+  session.execute = async (request, s) => {
+    const outcome = await execute(request, s);
+    responses.set(config.trialId, outcome.responseText);
+    return outcome;
+  };
+  return session;
+};
 const controller = new AbortController();
 process.on('SIGINT', () => controller.abort());
 
@@ -149,6 +162,7 @@ try {
     durationsMs: t.result.timing.durationsMs,
     usage: t.usage ? { completeness: t.usage.completeness, inputIncludesCache: t.usage.inputIncludesCache, totals: t.usage.totals, counts: t.usage.counts, reportedCost: t.usage.reportedCost, calls: t.usage.calls.length } : null,
     events: (t.events ?? []).map((e) => ({ type: e.type, payload: e.payload })),
+    responseExcerpt: responses.get(t.result.trialId) ?? null,
   }));
 } catch (error) {
   report.error = error instanceof Error ? `${error.name}: ${error.message}` : String(error);

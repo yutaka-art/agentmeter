@@ -195,8 +195,10 @@ async function coding(sdk, token, request) {
   const proxyEntry = `PROXY ${proxy.hostname}:${proxy.port}`;
   process.env.HTTPS_PROXY = request.proxyUrl;
   process.env.HTTP_PROXY = request.proxyUrl;
+  // "coding-agent" mode, as in the approved PoC v0.1.0 coding runs (live B01 run 4 in "empty"
+  // mode searched but never edited). The empty-mode safety defaults are set explicitly below.
   const client = new sdk.CopilotClient({
-    mode: 'empty',
+    mode: 'coding-agent',
     runtime: sdk.RuntimeConnection.forDefault({ baseDirectory: '/tmp/agentmeter-runtime' }),
     github: { token, useLoggedInUser: false },
     network: { scope: 'runtime', resolveProxy: async () => proxyEntry },
@@ -220,7 +222,14 @@ async function coding(sdk, token, request) {
         model: request.model,
         workingDirectory: WORKSPACE,
         tools: { availableTools, excludedTools: EXCLUDED_TOOLS },
-        state: { memory: { enabled: false }, enableCrossSessionStore: false },
+        state: { memory: { enabled: false }, enableCrossSessionStore: false, skipEmbeddingRetrieval: true, embeddingCacheStorage: 'in-memory' },
+        github: { telemetryEnabled: false },
+        mcp: { oauthTokenStorage: 'in-memory' },
+        instructions: { skipCustomInstructions: true, onDemandDiscovery: false },
+        hooks: { enableRepositoryHooks: false },
+        git: { enableHostGitOperations: false },
+        skills: { enabled: false },
+        agents: { localDiscoveryOnly: true },
         permissions: {
           onRequest: (permissionRequest) => {
             const decision = decidePermission(permissionRequest, policy);
@@ -248,7 +257,10 @@ async function coding(sdk, token, request) {
       }
     });
     try {
-      await withTimeout(session.sendAndWait({ prompt: request.prompt }, request.timeoutMs), request.timeoutMs + 5_000, 'agent');
+      const response = await withTimeout(session.sendAndWait({ prompt: request.prompt }, request.timeoutMs), request.timeoutMs + 5_000, 'agent');
+      const content = response && response.data && typeof response.data.content === 'string' ? response.data.content : null;
+      // Untrusted model output, kept only as a short diagnostic excerpt.
+      result.responseExcerpt = content === null ? null : content.replaceAll(token, '[REDACTED]').slice(0, 1000);
       result.status = 'completed';
     } catch (error) {
       const timedOut = error && /timed out|timeout/i.test(String(error.message));
