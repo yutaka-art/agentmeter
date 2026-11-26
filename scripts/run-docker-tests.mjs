@@ -1,0 +1,9 @@
+// Runs the opt-in real-Docker tests (no network, no credentials). Requires a local Docker engine
+// and the digest-pinned base image from STEP 05-01 to be present locally.
+import { spawnSync } from 'node:child_process';
+
+const result = spawnSync(process.execPath, ['--test', '.test-dist/tests/docker-integration.test.js'], {
+  stdio: 'inherit',
+  env: { ...process.env, AGENTMETER_DOCKER_TESTS: '1' },
+});
+process.exit(result.status ?? 1);
