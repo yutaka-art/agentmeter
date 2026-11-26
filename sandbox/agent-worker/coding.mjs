@@ -19,10 +19,17 @@ export const WORKSPACE = '/tmp/workspace';
 export const FILE_TOOL_NAMES = ['view', 'glob', 'grep', 'rg', 'edit', 'apply_patch', 'str_replace_editor'];
 export const AVAILABLE_TOOLS = FILE_TOOL_NAMES.map((n) => `builtin:${n}`);
 
+// Model-specific write tools that `tools.list` does not report (live B01 run 5: gpt-6.2-sol saw
+// only read-only tools although `edit` was enabled; the SDK types name apply_patch /
+// str_replace_editor as the built-in file tools). They are always enabled; every write they
+// attempt is still decided by the permission handler.
+export const MODEL_SPECIFIC_WRITE_TOOLS = ['apply_patch', 'str_replace_editor'];
+
 /** Chooses the enabled tools from the runtime's built-in list (falls back to the static list). */
 export function selectFileTools(builtinNames) {
   if (!Array.isArray(builtinNames) || builtinNames.length === 0) return AVAILABLE_TOOLS;
-  return builtinNames.filter((n) => FILE_TOOL_NAMES.includes(n)).map((n) => `builtin:${n}`);
+  const names = new Set([...builtinNames.filter((n) => FILE_TOOL_NAMES.includes(n)), ...MODEL_SPECIFIC_WRITE_TOOLS]);
+  return [...names].map((n) => `builtin:${n}`);
 }
 export const EXCLUDED_TOOLS = ['builtin:bash', 'builtin:powershell', 'builtin:web_fetch', 'builtin:create', 'mcp:*'];
 const SAFE_SEGMENT = /^[A-Za-z0-9_-](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?$/;
@@ -111,7 +118,19 @@ export function decidePermission(request, policy, root = WORKSPACE) {
   }
   if (kind === 'write') {
     const rel = toWorkspaceRelative(request.fileName, root);
-    const allow = rel !== null && policy.allowedPaths.includes(rel);
+    // Multi-file operations (apply_patch) list every touched file; all of them must be allowed,
+    // and deletions (no `after`) are never allowed.
+    const edits = Array.isArray(request.fileEdits) ? request.fileEdits : [];
+    const editsAllowed = edits.every((edit) => {
+      if (!edit || typeof edit !== 'object' || !edit.after) return false;
+      return [edit.before, edit.after]
+        .filter((c) => c && typeof c === 'object')
+        .every((c) => {
+          const p = toWorkspaceRelative(c.path, root);
+          return p !== null && policy.allowedPaths.includes(p);
+        });
+    });
+    const allow = rel !== null && policy.allowedPaths.includes(rel) && editsAllowed;
     return { allow, kind, path: rel, requested: describePath(request.fileName, root) };
   }
   return { allow: false, kind, path: null, requested: null };
