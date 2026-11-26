@@ -59,3 +59,38 @@ describe('B01 calibration (real evaluator, opt-in)', { skip: ENABLED ? false : '
     assert.equal(outcome.status, 'failed', outcome.reason ?? '');
   });
 });
+
+describe('B02 (draft) calibration (real evaluator, opt-in)', { skip: ENABLED ? false : 'set AGENTMETER_DOCKER_TESTS=1 to run' }, () => {
+  let b02: LoadedScenario;
+  const file = (name: string) => readFile(resolve(REPO_ROOT, 'benchmarks', 'B02', 'calibration', name));
+  const evaluateB02 = (candidate: { path: string; content: Buffer }[]) =>
+    runEvaluation(guard, sources, { image: IMAGE, candidate, tests: b02.evaluationTests, expectedTests: b02.expectedTests, deadlineMs: b02.evaluationTimeoutSeconds * 1000 }, new AbortController().signal);
+
+  before(async () => {
+    sources = await loadHarnessSources(resolve(REPO_ROOT, 'sandbox'));
+    b02 = await loadScenario(resolve(REPO_ROOT, 'benchmarks'), 'B02');
+  });
+
+  it('original fixture fails (no sorting)', async () => {
+    const original = b02.fixture.filter((f) => b02.definition.allowedPaths.includes(f.path));
+    const outcome = await evaluateB02(original);
+    assert.equal(outcome.status, 'failed', outcome.reason ?? '');
+    assert.equal(outcome.total, 28);
+  });
+
+  it('reference passes all 28 tests', async () => {
+    const outcome = await evaluateB02([
+      { path: 'src/task-service.ts', content: await file('reference.ts') },
+      { path: 'src/types.ts', content: await file('reference-types.ts') },
+    ]);
+    assert.deepEqual([outcome.status, outcome.passed, outcome.total], ['passed', 28, 28], outcome.reason ?? '');
+  });
+
+  it('partial (unstable desc, text dates) fails', async () => {
+    const outcome = await evaluateB02([
+      { path: 'src/task-service.ts', content: await file('partial.ts') },
+      { path: 'src/types.ts', content: await file('reference-types.ts') },
+    ]);
+    assert.equal(outcome.status, 'failed', outcome.reason ?? '');
+  });
+});

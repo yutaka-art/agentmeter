@@ -1,0 +1,59 @@
+{
+  "scenarioId": "B02",
+  "category": "feature",
+  "scenarioVersion": "0.1.0-draft",
+  "title": "Add stable sorting to listTasks",
+  "timeoutSeconds": 180,
+  "evaluationTimeoutSeconds": 60,
+  "allowedPaths": [
+    "src/task-service.ts",
+    "src/types.ts"
+  ],
+  "readablePaths": [
+    "README.md",
+    "src/task-service.ts",
+    "src/types.ts",
+    "tests/public.test.ts"
+  ],
+  "evaluationTests": [
+    "tests/public.test.ts",
+    "evaluation/acceptance.test.ts"
+  ],
+  "expectedTests": [
+    "filters and paginates",
+    "invalid page",
+    "sorts by priority",
+    "rejects unknown sortBy",
+    "priority asc",
+    "priority desc",
+    "priority asc stable ties",
+    "priority desc stable ties",
+    "createdAt asc across offsets",
+    "createdAt desc",
+    "createdAt equal instants keep input order",
+    "title asc code units",
+    "title desc",
+    "title case-sensitive",
+    "title non-ASCII after ASCII",
+    "default order asc",
+    "no sortBy keeps input order",
+    "order without sortBy keeps input order",
+    "sort after filter",
+    "sort before pagination page 1",
+    "sort before pagination page 2",
+    "totalCount unaffected by sort",
+    "does not mutate input with sort",
+    "invalid sortBy throws",
+    "invalid order throws",
+    "empty input with sort",
+    "filter + priority + sort combined",
+    "existing pagination validation kept"
+  ],
+  "policy": {
+    "shell": false,
+    "network": false,
+    "mcp": false,
+    "install": false,
+    "writableOnlyAllowedPaths": true
+  }
+}
