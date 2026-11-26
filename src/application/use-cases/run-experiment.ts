@@ -33,6 +33,8 @@ export interface ScenarioRuntime {
   readonly evaluationTests: readonly WorkspaceFile[];
   readonly expectedTests: readonly string[];
   readonly evaluationTimeoutSeconds: number;
+  /** Files the agent may read (in addition to allowed paths). */
+  readonly readablePaths: readonly string[];
 }
 
 export interface EngineDependencies {
@@ -212,7 +214,10 @@ async function runTrial(deps: EngineDependencies, input: RunExperimentInput, pla
 
     const endAgent = span();
     try {
-      outcome = await session.execute({ prompt: scenario.prompt }, signal);
+      outcome = await session.execute(
+        { prompt: scenario.prompt, workspacePolicy: { allowedPaths: scenario.definition.allowedPaths, readablePaths: scenario.readablePaths } },
+        signal,
+      );
       execution = withReason(outcome.status, outcome.reason);
     } catch {
       execution = withReason('error', 'agent execution failed');

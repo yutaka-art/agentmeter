@@ -19,7 +19,7 @@ const HASH = 'a'.repeat(64);
 export async function b01Runtime(): Promise<{ runtime: ScenarioRuntime; reference: Buffer; partial: Buffer }> {
   const s = await loadScenario(resolve(REPO_ROOT, 'benchmarks'), 'B01');
   return {
-    runtime: { definition: s.definition, prompt: s.prompt, fixture: s.fixture, evaluationTests: s.evaluationTests, expectedTests: s.expectedTests, evaluationTimeoutSeconds: s.evaluationTimeoutSeconds },
+    runtime: { definition: s.definition, prompt: s.prompt, fixture: s.fixture, evaluationTests: s.evaluationTests, expectedTests: s.expectedTests, evaluationTimeoutSeconds: s.evaluationTimeoutSeconds, readablePaths: s.readablePaths },
     reference: await readFile(resolve(REPO_ROOT, 'benchmarks', 'B01', 'calibration', 'reference.mjs')),
     partial: await readFile(resolve(REPO_ROOT, 'benchmarks', 'B01', 'calibration', 'partial.mjs')),
   };

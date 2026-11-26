@@ -13,7 +13,7 @@ WORKDIR /opt/agentmeter-worker
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
  && npm cache clean --force
-COPY worker.mjs ./
+COPY worker.mjs coding.mjs ./
 
 # Non-secret runtime configuration only. HOME and the runtime directory live on the tmpfs.
 ENV HOME=/tmp/agentmeter-home \

@@ -2,15 +2,16 @@
 // STEP 05-05c: offline probe mode. Reads one JSON request from stdin, never from argv or env.
 // The credential, when given, is held in memory only and never printed, logged or written.
 // Output: exactly one JSON line of sanitized facts on stdout.
-import { readFileSync, readdirSync, lstatSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, lstatSync, existsSync, symlinkSync, linkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { EXCLUDED_TOOLS, WORKSPACE, decidePermission, exportWorkspace, writeWorkspace } from './coding.mjs';
 
 const started = Date.now();
 const facts = { protocol: 'agentmeter.worker-probe/1', checks: {}, residual: {} };
 
 function readStdin() {
   const data = readFileSync(0);
-  if (data.length > 1024 * 1024) throw new Error('stdin too large');
+  if (data.length > 4 * 1024 * 1024) throw new Error('stdin too large');
   return data.toString('utf8');
 }
 
@@ -148,6 +149,141 @@ async function liveCheck(sdk, token, request) {
   }
 }
 
+const TOOL_NAME = /^[A-Za-z0-9_.:-]{1,64}$/;
+
+/** Sanitized view of an SDK event for the host (no prompt text, arguments or messages). */
+function sanitizeEvent(event) {
+  const d = event.data || {};
+  const at = new Date().toISOString();
+  if (event.type === 'assistant.usage') {
+    return {
+      at,
+      type: event.type,
+      data: {
+        model: d.model,
+        inputTokens: d.inputTokens,
+        outputTokens: d.outputTokens,
+        cacheReadTokens: d.cacheReadTokens,
+        cacheWriteTokens: d.cacheWriteTokens,
+        reasoningTokens: d.reasoningTokens,
+        copilotUsage: d.copilotUsage ? { totalNanoAiu: d.copilotUsage.totalNanoAiu } : undefined,
+      },
+    };
+  }
+  if (event.type === 'tool.execution_start') {
+    return { at, type: event.type, data: { toolName: typeof d.toolName === 'string' && TOOL_NAME.test(d.toolName) ? d.toolName : null } };
+  }
+  if (event.type === 'session.error') return { at, type: event.type, data: {} };
+  return null;
+}
+
+/**
+ * coding mode (STEP 05-06c): one prompt in a fresh session restricted to the workspace.
+ * Output: status, sanitized events, permission decisions, usage metrics and the exported
+ * workspace. The host decides everything else (transfer validation, evaluation).
+ */
+async function coding(sdk, token, request) {
+  const result = { status: 'error', reason: null, observedModels: [], events: [], metrics: null, export: null, toolNames: [] };
+  facts.coding = result;
+  if (request.effort !== null) {
+    result.reason = 'effort_unsupported';
+    return;
+  }
+  const policy = { allowedPaths: request.allowedPaths, readablePaths: request.readablePaths };
+  writeWorkspace(request.files);
+  const proxy = new URL(request.proxyUrl);
+  const proxyEntry = `PROXY ${proxy.hostname}:${proxy.port}`;
+  process.env.HTTPS_PROXY = request.proxyUrl;
+  process.env.HTTP_PROXY = request.proxyUrl;
+  const client = new sdk.CopilotClient({
+    mode: 'empty',
+    runtime: sdk.RuntimeConnection.forDefault({ baseDirectory: '/tmp/agentmeter-runtime' }),
+    github: { token, useLoggedInUser: false },
+    network: { scope: 'runtime', resolveProxy: async () => proxyEntry },
+  });
+  let session;
+  try {
+    await withTimeout(client.start(), 30_000, 'start');
+    session = await withTimeout(
+      client.createSession({
+        model: request.model,
+        workingDirectory: WORKSPACE,
+        tools: { excludedTools: EXCLUDED_TOOLS },
+        state: { memory: { enabled: false }, enableCrossSessionStore: false },
+        permissions: {
+          onRequest: (permissionRequest) => {
+            const decision = decidePermission(permissionRequest, policy);
+            result.events.push({
+              at: new Date().toISOString(),
+              type: 'agentmeter.permission',
+              data: { kind: decision.kind, decision: decision.allow ? 'approved' : 'denied', path: decision.path },
+            });
+            return decision.allow ? { kind: 'approve-once' } : { kind: 'reject', feedback: 'Not permitted by the AgentMeter benchmark policy.' };
+          },
+        },
+      }),
+      30_000,
+      'createSession',
+    );
+    const unsubscribe = session.on((event) => {
+      const sanitized = sanitizeEvent(event);
+      if (sanitized === null) return;
+      result.events.push(sanitized);
+      if (sanitized.type === 'assistant.usage' && typeof sanitized.data.model === 'string' && !result.observedModels.includes(sanitized.data.model)) {
+        result.observedModels.push(sanitized.data.model);
+      }
+      if (sanitized.type === 'tool.execution_start' && sanitized.data.toolName && !result.toolNames.includes(sanitized.data.toolName)) {
+        result.toolNames.push(sanitized.data.toolName);
+      }
+    });
+    try {
+      await withTimeout(session.sendAndWait({ prompt: request.prompt }, request.timeoutMs), request.timeoutMs + 5_000, 'agent');
+      result.status = 'completed';
+    } catch (error) {
+      const timedOut = error && /timed out|timeout/i.test(String(error.message));
+      result.status = timedOut ? 'timeout' : 'error';
+      result.reason = timedOut ? 'agent timeout' : 'agent error';
+    }
+    try {
+      result.metrics = await withTimeout(session.rpc.usage.getMetrics(), 30_000, 'getMetrics');
+    } catch {
+      result.metrics = null;
+    }
+    unsubscribe();
+  } catch (error) {
+    result.status = 'error';
+    result.reason = error && error.message ? String(error.message).replaceAll(token, '[REDACTED]').slice(0, 200) : 'error';
+  } finally {
+    if (session) {
+      try {
+        await withTimeout(session.disconnect(), 15_000, 'disconnect');
+      } catch {
+        result.disconnect = 'failed';
+      }
+    }
+    try {
+      const errors = await withTimeout(client.stop(), 15_000, 'stop');
+      result.stop = Array.isArray(errors) && errors.length === 0 ? 'ok' : 'errors';
+    } catch {
+      result.stop = 'failed';
+    }
+  }
+  // Export only after the session is disconnected and the SDK runtime is stopped.
+  result.export = exportWorkspace();
+}
+
+/** Exercises the workspace policy inside the real container without the SDK (tests only). */
+function codingSelftest(request) {
+  const policy = { allowedPaths: request.allowedPaths, readablePaths: request.readablePaths };
+  writeWorkspace(request.files);
+  symlinkSync('/etc/passwd', join(WORKSPACE, 'link-out'));
+  symlinkSync(WORKSPACE, join(WORKSPACE, 'src', 'loop'));
+  writeFileSync('/tmp/outside.txt', 'x');
+  linkSync('/tmp/outside.txt', join(WORKSPACE, 'hard'));
+  const decisions = request.cases.map((c) => decidePermission(c, policy));
+  facts.selftest = { decisions, export: exportWorkspace() };
+}
+
 async function main() {
   const request = JSON.parse(readStdin());
   let token = typeof request.token === 'string' && request.token.length > 0 ? request.token : null;
@@ -175,6 +311,23 @@ async function main() {
     facts.checks.sdkImport = `failed: ${error && error.code ? error.code : 'error'}`;
   }
 
+  if (request.mode === 'coding-selftest') {
+    codingSelftest(request);
+    return;
+  }
+  if (request.mode === 'coding') {
+    if (!sdk || token === null || typeof request.proxyUrl !== 'string') {
+      facts.error = 'coding requires the SDK, a credential on stdin and a proxy URL';
+    } else {
+      await coding(sdk, token, request);
+      facts.residual.credentialInWorkspace = filesContaining(WORKSPACE, token).length;
+      facts.residual.credentialInFiles = filesContaining('/tmp', token).length;
+      facts.residual.credentialInChildEnvAfterStop = processesWithNeedleInEnv(token).length;
+    }
+    token = null;
+    facts.durationMs = Date.now() - started;
+    return;
+  }
   if (request.mode === 'live-check') {
     if (!sdk || token === null || typeof request.proxyUrl !== 'string') {
       facts.error = 'live-check requires the SDK, a credential on stdin and a proxy URL';

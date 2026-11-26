@@ -25,6 +25,11 @@ export interface SessionConfig {
 
 export interface ExecutionRequest {
   readonly prompt: string;
+  /**
+   * Coding sessions: paths the agent may read and write inside the workspace (scenario policy).
+   * Adapters must enforce it at their boundary; the host re-checks the export independently.
+   */
+  readonly workspacePolicy?: { readonly allowedPaths: readonly string[]; readonly readablePaths: readonly string[] };
 }
 
 export interface ExecutionOutcome {

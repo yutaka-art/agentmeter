@@ -29,6 +29,19 @@ benchmark-engine.md（ADR 036〜047 の範囲）、scenario-design.md（ADR 048�
 
 実測：unit 176件（pass 175 / skip 1）。mock end-to-end の全文書が schema と consistency を満たす。実 evaluator を使った end-to-end（mock adapter の正答 / 部分修正）で passed 12/12・failed、管理コンテナ残存 0。
 
-## 未実装（05-06c 以降）
-- 実 Agent Worker 内の workspace（書込制限、SDK tool deny、ファイル export）と CopilotAgentAdapter。live coding は実装・mock 確認後に Owner 同意を得て実施。
-- 試行結果の保存（05-07）、集計（05-09）、CLI 接続（05-10）。
+## 05-06c live coding の経路
+| # | 判断 | 理由 | 状態 |
+|---|---|---|---|
+| E-16 | Worker coding モード（`sandbox/agent-worker/coding.mjs`）：host の bundle を `/tmp/workspace`（tmpfs）に書き、`workingDirectory` に指定。SDK 終了後に export（link / hardlink / 特殊ファイルは issue として除外、上限 200 件・2MiB） | 書込領域を workspace に限定、停止後に転送 | 提案 |
+| E-17 | 権限ハンドラ（`permissions.onRequest`）：`read` は readable / allowed パスかつ workspace 内の実体のみ、`write` は allowed パスのみ approve-once。shell / url / mcp / memory / custom-tool / hook / extension / workflow 等は全て reject。各判断を event 化 | AT 1〜4・6。SDK permission は OS 境界の代替ではなく多層防御の1つ | 提案 |
+| E-18 | `excludedTools`：`builtin:bash`、`builtin:powershell`、`builtin:web_fetch`、`mcp:*`。実際のツール名は live 実行の `tool.execution_start` で記録し、後で allowlist 化を検討 | 型宣言からは file 系ツール名を確定できない | 提案・live で確認 |
+| E-19 | effort は SDK の対応オプションが未確認のため、明示指定は fail closed（provider default のみ） | 「明示設定非対応なら失敗」 | 提案 |
+| E-20 | CopilotAgentAdapter（Host）：各操作ごとに新しい Worker コンテナ + gateway を起動し、終了・削除確認後に結果を使用。export は削除確認後にだけ host の workspace へ反映。export に unsafe な entry があれば `policy_violation` | SDK / PAT を Host に持ち込まない、停止確認後の転送 | 提案 |
+| E-21 | proxy の deny は `error` event（origin egress_proxy）として記録 | 迂回の試みを可視化 | 提案 |
+| E-22 | model request の start / completed 数は `unsupported`（SDK の requests.count の意味が未検証、A-12） | usage event 数と区別 | 提案 |
+| E-23 | live B01 は `scripts/live-b01.mjs --accept-risk`（Owner 実行、非表示 PAT 入力、1モデル1試行、requireUsage true、結果は表示のみ） | live は都度 Owner 同意 | 提案 |
+
+実測：unit 183件（pass 182 / skip 1）、実 Docker 34件 pass（coding 権限の実コンテナ試験を含む：外部 read/write、traversal、symlink / symlink dir、hardlink、shell、URL、MCP、memory、custom tool を拒否し、export から link / hardlink を除外）。
+
+## 未実装（05-07 以降）
+- 試行結果の保存（05-07）、集計（05-09）、CLI 接続（05-10）。live B01 の結果は Owner 実行後に evidence として記録する。
