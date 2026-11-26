@@ -17,6 +17,12 @@ export interface ContainerRunRequest {
   readonly stdin: string | null;
   /** Wall-clock deadline for the container process; the host kills it when exceeded. */
   readonly deadlineMs: number;
+  /**
+   * Network attachment. Omitted means `none`. Only the agent role may join an AgentMeter-managed
+   * `--internal` network whose only peer is the egress allowlist proxy (STEP 05-05d); the guard
+   * verifies that the network is internal before starting the container.
+   */
+  readonly network?: { readonly kind: 'internal'; readonly name: string };
 }
 
 export interface CapturedOutput {

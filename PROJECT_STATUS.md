@@ -1,4 +1,4 @@
-# Project Status — 2026-11-26（STEP 05-05c 更新）
+# Project Status — 2026-11-26（STEP 05-05d 更新）
 
 | Phase / STEP | 状態 | 根拠・制約 |
 |---|---|---|
@@ -9,7 +9,7 @@
 | 05-02 Project Bootstrap | 実装・検証完了 / Ownerレビュー待ち | v0.2.0基盤。Node 24.14.1 (Windows) で npm ci/typecheck/lint/test 28件/build 成功。Node 22・Linux/macOS 未検証。詳細 docs/development/bootstrap-decisions.md |
 | 05-03 Domain / Schema | 完了（Owner承認 2026-11-26） | canonical 型、JSON Schema 2020-12 ×8 + common、Ajv strict validator、意味検証。test 74件（Node 24）。詳細 docs/development/schema-decisions.md |
 | 05-04 Adapter | 完了（Owner承認 2026-11-26） | ports、mock adapter（12 behaviours）、contract test、Copilot mapping（証跡ベース、SDK 未導入）、diagnostics、redaction。test 111件（Node 24）。詳細 docs/development/adapter-decisions.md |
-| 05-05 Execution Guard | 進行中（a・b・c 完了 / c は Ownerレビュー待ち、d 未着手） | 05-05c：Agent Worker イメージ（CA + SDK 2.0.1）、stdin のみの認証情報受け渡しと残存 0 を実測。05-05b：検証済み bundle 転送、fd 3 結果経路・nonce・期待テスト照合による独立評価、実 Docker 9件 PASS。05-05a：hardened docker run、Host watchdog（kill→inspect→rm→不在確認、不能なら halted）、実 Docker 8件 PASS。詳細 docs/development/guard-decisions.md。live coding は d まで不可 |
+| 05-05 Execution Guard | a〜d 実装・検証完了 / Ownerレビュー待ち（実 PAT での allowlist 下の認証確認は未実施） | 05-05d：internal network + 自作 allowlist proxy、迂回テスト全拒否、実 Docker 29件 PASS。05-05c：Agent Worker イメージ（CA + SDK 2.0.1）、stdin のみの認証情報受け渡しと残存 0 を実測。05-05b：検証済み bundle 転送、fd 3 結果経路・nonce・期待テスト照合による独立評価、実 Docker 9件 PASS。05-05a：hardened docker run、Host watchdog（kill→inspect→rm→不在確認、不能なら halted）、実 Docker 8件 PASS。詳細 docs/development/guard-decisions.md。live coding は d まで不可 |
 | 05-06〜17 | 未着手 | 実装計画参照 |
 
 ## GOの範囲
@@ -64,3 +64,9 @@ STDIO環境変数設定で成功したが実際のtransport確認未実施。CA�
 - build 時のみネットワーク使用（Owner 承認）。実 PAT・live AI は未使用（ダミー値のみ）。
 - 実測：実 Docker 21件 pass（a 8 + b 9 + c 4）。SDK 稼働中に token が子プロセス env に入る既知リスクを実測で確認（stop 後 0）。
 - mapping を SDK 2.0.1 型宣言で照合し更新（reasoningTokens、per-call Nano AIU は copilotUsage.totalNanoAiu）。
+
+## STEP 05-05d 結果（2026-11-26）
+- 追加：`sandbox/egress-proxy/proxy.cjs`、`src/infrastructure/sandbox/egress-gateway.ts`、Guard の internal network 対応、`tests/{egress-proxy,docker-egress}.test.ts`。
+- 外部通信は proxy コンテナから allowlist 先への TLS と未認証 HEAD のみ（Owner 承認）。PAT・live AI 未使用。
+- 実測：unit 153件（pass 152 / skip 1）、実 Docker 29件 pass。allowlist 外・IP リテラル・別ポート・SNI 偽装・平文 HTTP・直接 IPv4/IPv6・metadata・host・DNS はすべて拒否 / 経路なし。
+- 残：実 PAT での認証・モデル一覧・推論が allowlist 下で動くかの確認（live、Owner 同意が必要）。

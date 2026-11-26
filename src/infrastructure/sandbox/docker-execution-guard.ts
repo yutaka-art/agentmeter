@@ -107,6 +107,16 @@ export class DockerExecutionGuard implements ExecutionGuard {
   async #run(request: ContainerRunRequest, signal: AbortSignal): Promise<ContainerRunResult> {
     const runId = this.#newRunId();
     const args = buildDockerRunArgs(request, runId);
+    if (request.network !== undefined) {
+      // Fail closed unless the network exists, is internal and is AgentMeter-managed.
+      const inspect = await this.#runner.exec(
+        ['network', 'inspect', request.network.name, '--format', '{{.Internal}} {{index .Labels "agentmeter.managed"}}'],
+        this.#commandTimeoutMs,
+      );
+      if (inspect.code !== 0 || inspect.stdout.trim() !== 'true true') {
+        throw new GuardHaltedError(`network '${request.network.name}' is not a managed internal network`);
+      }
+    }
     const name = containerNameFor(runId);
     const started = this.#now();
     const stdout = new OutputBuffer(this.#maxOutputBytes);

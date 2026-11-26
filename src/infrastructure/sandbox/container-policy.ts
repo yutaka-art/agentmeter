@@ -10,7 +10,7 @@ export interface RolePolicy {
   readonly memoryBytes: number;
   readonly pidsLimit: number;
   readonly tmpBytes: number;
-  /** Only `none` is allowed until the egress allowlist (STEP 05-05d) is implemented and verified. */
+  /** Default network. The agent role may instead join a verified internal network (see validateRunRequest). */
   readonly network: 'none';
 }
 
@@ -29,6 +29,7 @@ export const MAX_STDIN_BYTES = 4 * MiB;
 const PINNED_IMAGE = /^(?:[a-z0-9]+(?:[._-][a-z0-9]+)*(?::[0-9]+)?\/)*[a-z0-9]+(?:[._-][a-z0-9]+)*@sha256:[0-9a-f]{64}$/;
 const LOCAL_IMAGE_ID = /^sha256:[0-9a-f]{64}$/;
 const RUN_ID = /^[a-z0-9][a-z0-9-]{7,62}$/;
+const INTERNAL_NETWORK = /^agentmeter-net-[a-z0-9-]{8,64}$/;
 
 export class ContainerPolicyError extends Error {
   constructor(message: string) {
@@ -60,6 +61,13 @@ export function validateRunRequest(request: ContainerRunRequest): void {
   if (request.stdin !== null && Buffer.byteLength(request.stdin, 'utf8') > MAX_STDIN_BYTES) {
     throw new ContainerPolicyError('stdin exceeds the size limit');
   }
+  if (request.network !== undefined) {
+    if (request.role !== 'agent') throw new ContainerPolicyError('only the agent role may join a network');
+    // Runtime re-check: requests may be built from untyped configuration.
+    if ((request.network.kind as string) !== 'internal' || !INTERNAL_NETWORK.test(request.network.name)) {
+      throw new ContainerPolicyError('network must be an AgentMeter-managed internal network');
+    }
+  }
 }
 
 /**
@@ -86,7 +94,7 @@ export function buildDockerRunArgs(request: ContainerRunRequest, runId: string):
     '--pull',
     'never',
     '--network',
-    policy.network,
+    request.network?.name ?? policy.network,
     '--read-only',
     '--user',
     CONTAINER_USER,
