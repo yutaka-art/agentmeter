@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentmeter.invalid/schemas/summary.schema.json",
+  "title": "AgentMeter experiment summary (analysis/summary.json, regenerable)",
+  "type": "object",
+  "properties": {
+    "kind": { "type": "string", "const": "agentmeter.summary" },
+    "schemaVersion": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+    "experimentId": { "$ref": "common.schema.json#/$defs/experimentId" },
+    "generatedAt": { "$ref": "common.schema.json#/$defs/dateTime" },
+    "origin": { "$ref": "common.schema.json#/$defs/origin" },
+    "status": { "type": "string", "enum": ["planned", "running", "completed", "incomplete", "aborted"] },
+    "configurations": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/configuration" } },
+    "runs": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/run" } }
+  },
+  "required": ["kind", "schemaVersion", "experimentId", "generatedAt", "origin", "status", "configurations", "runs"],
+  "additionalProperties": false,
+  "$defs": {
+    "count": { "type": "integer", "minimum": 0 },
+    "ratio": { "oneOf": [{ "type": "number", "minimum": 0, "maximum": 1 }, { "type": "null" }] },
+    "nullableNumber": { "oneOf": [{ "type": "number" }, { "type": "null" }] },
+    "displayStatus": {
+      "type": "string",
+      "enum": ["PASSED", "FAILED", "TIMEOUT", "ERROR", "MODEL_MISMATCH", "MODEL_UNVERIFIED", "EVALUATION_ERROR", "POLICY_VIOLATION", "CANCELLED", "BUDGET_EXCEEDED"]
+    },
+    "nullableNanoAiu": { "oneOf": [{ "$ref": "common.schema.json#/$defs/nanoAiu" }, { "type": "null" }] },
+    "distribution": {
+      "type": "object",
+      "properties": {
+        "n": { "$ref": "#/$defs/count" },
+        "missing": { "$ref": "#/$defs/count" },
+        "mean": { "$ref": "#/$defs/nullableNumber" },
+        "median": { "$ref": "#/$defs/nullableNumber" },
+        "min": { "$ref": "#/$defs/nullableNumber" },
+        "max": { "$ref": "#/$defs/nullableNumber" },
+        "sd": { "$ref": "#/$defs/nullableNumber" }
+      },
+      "required": ["n", "missing", "mean", "median", "min", "max", "sd"],
+      "additionalProperties": false
+    },
+    "configuration": {
+      "type": "object",
+      "properties": {
+        "configurationId": { "$ref": "common.schema.json#/$defs/configurationId" },
+        "modelId": { "$ref": "common.schema.json#/$defs/modelId" },
+        "effort": { "$ref": "common.schema.json#/$defs/nullableShortText" },
+        "counts": {
+          "type": "object",
+          "properties": {
+            "planned": { "$ref": "#/$defs/count" },
+            "attempted": { "$ref": "#/$defs/count" },
+            "notStarted": { "$ref": "#/$defs/count" },
+            "eligible": { "$ref": "#/$defs/count" },
+            "passed": { "$ref": "#/$defs/count" },
+            "failed": { "$ref": "#/$defs/count" },
+            "excluded": { "$ref": "#/$defs/count" },
+            "unverified": { "$ref": "#/$defs/count" }
+          },
+          "required": ["planned", "attempted", "notStarted", "eligible", "passed", "failed", "excluded", "unverified"],
+          "additionalProperties": false
+        },
+        "byDisplayStatus": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/displayStatus" },
+          "additionalProperties": { "$ref": "#/$defs/count" },
+          "minProperties": 10,
+          "maxProperties": 10
+        },
+        "rates": {
+          "type": "object",
+          "properties": { "success": { "$ref": "#/$defs/ratio" } },
+          "required": ["success"],
+          "additionalProperties": false
+        },
+        "coverage": {
+          "type": "object",
+          "properties": {
+            "attempted": { "$ref": "#/$defs/ratio" },
+            "eligible": { "$ref": "#/$defs/ratio" },
+            "usageComplete": { "$ref": "#/$defs/ratio" }
+          },
+          "required": ["attempted", "eligible", "usageComplete"],
+          "additionalProperties": false
+        },
+        "distributions": {
+          "type": "object",
+          "properties": {
+            "agentMs": { "$ref": "#/$defs/distribution" },
+            "totalMs": { "$ref": "#/$defs/distribution" },
+            "inputTokens": { "$ref": "#/$defs/distribution" },
+            "outputTokens": { "$ref": "#/$defs/distribution" },
+            "usageEvents": { "$ref": "#/$defs/distribution" },
+            "toolStarts": { "$ref": "#/$defs/distribution" }
+          },
+          "required": ["agentMs", "totalMs", "inputTokens", "outputTokens", "usageEvents", "toolStarts"],
+          "additionalProperties": false
+        },
+        "cost": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "reportedTotal": { "$ref": "#/$defs/nullableNanoAiu" },
+                "reportedCoverage": { "$ref": "#/$defs/ratio" },
+                "costPerSuccess": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "quotient": { "$ref": "common.schema.json#/$defs/nanoAiu" },
+                        "remainder": { "$ref": "common.schema.json#/$defs/nanoAiu" }
+                      },
+                      "required": ["quotient", "remainder"],
+                      "additionalProperties": false
+                    },
+                    { "type": "null" }
+                  ]
+                }
+              },
+              "required": ["reportedTotal", "reportedCoverage", "costPerSuccess"],
+              "additionalProperties": false
+            },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["configurationId", "modelId", "effort", "counts", "byDisplayStatus", "rates", "coverage", "distributions", "cost"],
+      "additionalProperties": false
+    },
+    "run": {
+      "type": "object",
+      "properties": {
+        "trialId": { "$ref": "common.schema.json#/$defs/trialId" },
+        "sequence": { "type": "integer", "minimum": 1 },
+        "round": { "type": "integer", "minimum": 1 },
+        "configurationId": { "$ref": "common.schema.json#/$defs/configurationId" },
+        "modelRequested": { "$ref": "common.schema.json#/$defs/modelId" },
+        "modelsObserved": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/modelId" }, "maxItems": 50 },
+        "displayStatus": { "$ref": "#/$defs/displayStatus" },
+        "eligibility": { "type": "string", "enum": ["eligible", "excluded", "unverified"] },
+        "agentMs": { "oneOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }] },
+        "reportedCost": { "$ref": "#/$defs/nullableNanoAiu" }
+      },
+      "required": ["trialId", "sequence", "round", "configurationId", "modelRequested", "modelsObserved", "displayStatus", "eligibility", "agentMs", "reportedCost"],
+      "additionalProperties": false
+    }
+  }
+}

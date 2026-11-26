@@ -11,6 +11,7 @@ import type { AgentEvent } from '../../domain/profiling/agent-event.js';
 import type { SchemaKind } from '../../domain/schema-kinds.js';
 import type { AnalysisStore, LoadedExperiment, ResultReader, ResultRepository, StoredExperimentSummary } from '../../ports/result-repository/result-repository.js';
 import type { CostAnalysis } from '../../domain/cost/cost-analyzer.js';
+import type { ExperimentSummary } from '../../domain/stats/statistics.js';
 import type { WorkspaceFile } from '../../ports/workspace/workspace.js';
 import type { DocumentByKind, SchemaValidator } from './schema-validator.js';
 import { SNAPSHOT_PATHS, documentSha256, hasReservedSegment, serializeDocument } from './document-io.js';
@@ -108,6 +109,16 @@ export class FileResultRepository implements ResultRepository, ResultReader, Ana
 
   async readCostAnalysis(experimentId: string): Promise<CostAnalysis | null> {
     return (await this.#readOptional(this.#experimentId(experimentId), 'analysis/cost-analysis.json', 'agentmeter.cost-analysis')) ?? null;
+  }
+
+  async writeSummary(summary: ExperimentSummary): Promise<void> {
+    const id = this.#experimentId(summary.experimentId);
+    await this.#readDocument(id, 'manifest.json', 'agentmeter.manifest');
+    await this.#writeDocument(id, 'analysis/summary.json', 'agentmeter.summary', summary, 'mutable');
+  }
+
+  async readSummary(experimentId: string): Promise<ExperimentSummary | null> {
+    return (await this.#readOptional(this.#experimentId(experimentId), 'analysis/summary.json', 'agentmeter.summary')) ?? null;
   }
 
   // ---------- reading ----------

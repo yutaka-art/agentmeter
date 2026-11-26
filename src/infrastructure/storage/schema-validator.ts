@@ -7,6 +7,7 @@ import type { ExperimentManifest } from '../../domain/benchmark/manifest.js';
 import type { ExperimentPlan } from '../../domain/benchmark/plan.js';
 import type { ExperimentProgress } from '../../domain/benchmark/progress.js';
 import type { CostAnalysis } from '../../domain/cost/cost-analyzer.js';
+import type { ExperimentSummary } from '../../domain/stats/statistics.js';
 import type { TrialResult } from '../../domain/benchmark/trial.js';
 import type { ScenarioSnapshot } from '../../domain/catalog/scenario.js';
 import type { ValidationIssue, ValidationResult } from '../../domain/errors/validation-issue.js';
@@ -29,6 +30,7 @@ export interface DocumentByKind {
   'agentmeter.agent-event': AgentEvent;
   'agentmeter.progress': ExperimentProgress;
   'agentmeter.cost-analysis': CostAnalysis;
+  'agentmeter.summary': ExperimentSummary;
 }
 
 export const COMMON_SCHEMA_FILE = 'common.schema.json';
@@ -44,6 +46,7 @@ export const SCHEMA_FILES: Readonly<Record<SchemaKind, string>> = {
   'agentmeter.agent-event': 'agent-event.schema.json',
   'agentmeter.progress': 'progress.schema.json',
   'agentmeter.cost-analysis': 'cost-analysis.schema.json',
+  'agentmeter.summary': 'summary.schema.json',
 };
 
 export interface SchemaSet {
