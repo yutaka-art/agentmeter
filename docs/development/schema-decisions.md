@@ -1,6 +1,6 @@
 # STEP 05-03 Domain / Schema — フィールド単位の判断（提案、正式ADR採番なし）
 
-承認済み設計（data-model.md / agent-adapter.md / benchmark-engine.md / cost-analyzer.md / scenario-design.md、ADR 025〜078 の範囲）の概要を、実装可能なフィールドへ具体化した。設計書に明記のない選択はすべて**提案**であり、05-03 完了時に Owner がまとめてレビューする（2026-11-26 Owner 合意）。
+承認済み設計（data-model.md / agent-adapter.md / benchmark-engine.md / cost-analyzer.md / scenario-design.md、ADR 025〜078 の範囲）の概要を、実装可能なフィールドへ具体化した。設計書に明記のない選択はすべて**提案**であり、05-03 完了時に Owner がまとめてレビューする（2026-11-26 Owner 合意）。2026-11-26 のレビューで S-8 / S-11 は推奨案で承認、その他は提案のまま後続 STEP で必要に応じて見直す。
 
 ## Owner承認済み（2026-11-26）
 | # | 内容 |
@@ -19,14 +19,14 @@
 | S-5 | 日時は RFC 3339 かつ `Z`（UTC）必須 | B02 の UTC 正規化方針に合わせ、比較の曖昧さを除く | 提案 |
 | S-6 | 安全相対パス：`[A-Za-z0-9_-]` で始まり終わるセグメントを `/` で連結、最大255。`..`・絶対・ドライブ・`\`・dot 始まり/終わり・空セグメントを拒否。Windows 予約名（CON 等）は 05-07 の storage 層で拒否 | data-model: 安全相対 path。Windows の末尾ドット除去対策 | 提案 |
 | S-7 | ID 形式：experimentId は英数字始終端・`._-` 可・最大128、trialId は `trial-NNN`（3〜6桁）、scenarioId は `B\d\d`、configurationId は英数字・`_-`、modelId は英数字始まり `._:/-` 可・最大200 | 保存レイアウト `trials/trial-001/`、B01〜B04 | 提案 |
-| S-8 | schema の `$id` は `https://agentmeter.invalid/schemas/<name>.schema.json`（予約 TLD、ネットワーク取得しない） | repo/npm 名が未確定のため。公開前に確定 | 提案・公開前要確定 |
+| S-8 | schema の `$id` は `https://agentmeter.invalid/schemas/<name>.schema.json`（予約 TLD、ネットワーク取得しない） | repo/npm 名が未確定のため。公開前（05-16/17）に正式 URI へ差し替え | Owner承認済み（2026-11-26、推奨案） |
 
 ## 文書別
 | # | 文書 | 判断 | 状態 |
 |---|---|---|---|
 | S-9 | manifest | `status`: planned / running / completed / incomplete / aborted。environment は platform / arch / nodeVersion / adapter / sdkVersion(null 可) のみ | 提案 |
 | S-10 | plan | strategy 4種、`seed` は整数(0〜2^32-1)か null。balanced/random は seed 必須（意味検証）。configurations/trials/scenarioIds は最大20。trial は `round` と全体 `sequence`(1..n 連番)。settings は timeout / evaluationTimeout / `cacheStrategy: natural` / requireUsage / budget(null 可)。snapshot は path + sha256 で参照 | 提案 |
-| S-11 | plan | 同一 modelId の重複 configuration を拒否 | cli-reference の duplicate model 拒否に対応。同一モデルで effort 違いを比べる必要が出たら再検討 | 提案・要確認 |
+| S-11 | plan | 同一 modelId の重複 configuration を拒否 | cli-reference の duplicate model 拒否、および「effort 条件を揃える」方針に対応。同一モデルの effort 比較が必要になれば別途提案 | Owner承認済み（2026-11-26、推奨案） |
 | S-12 | model snapshot | modelId / displayName / vendor / provider(null 可) / capabilities(名前→supported/unsupported/unknown) / supportedEfforts(null 可)。**価格メタデータは 05-08 まで未定義** | 提案 |
 | S-13 | scenario snapshot | category 4種、scenarioVersion、timeoutSeconds、allowedPaths(1件以上)、fixture/prompt/evaluator/policy の sha256、gitCommit(SHA-1/256 または null) | 提案 |
 | S-14 | trial result | execution / evaluation / eligibility の3軸を `{status, reason}` で保持。表示状態（PASSED 等）は保存せず導出（05-09） | 提案 |
