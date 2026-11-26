@@ -30,7 +30,8 @@ const forbiddenRuntimeModules = [
 
 export default tseslint.config(
   {
-    ignores: ['dist/**', '.test-dist/**', 'node_modules/**', 'coverage/**', 'agentmeter-results/**'],
+    // benchmarks/ contains scenario fixtures with intentional bugs; they are data, not product code.
+    ignores: ['dist/**', '.test-dist/**', 'node_modules/**', 'coverage/**', 'agentmeter-results/**', 'benchmarks/**'],
   },
   js.configs.recommended,
   {

@@ -19,5 +19,5 @@ it('VERSION matches package.json and package stays private', async () => {
   assert.equal(pkg.private, true, 'public release is not approved; package must remain private');
   assert.equal(pkg.type, 'module');
   assert.deepEqual(pkg.bin, { agentmeter: 'dist/cli/index.js' });
-  assert.deepEqual(pkg.files, ['dist', 'schemas', 'sandbox'], 'only build output, schemas and the trusted sandbox harness may be packed');
+  assert.deepEqual(pkg.files, ['dist', 'benchmarks', 'schemas', 'sandbox'], 'only the design pack allowlist may be packed');
 });
