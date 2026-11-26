@@ -55,6 +55,11 @@ export default tseslint.config(
     },
   },
   {
+    // node:assert narrows types; optional chains after an assertion keep tests readable.
+    files: ['tests/**/*.ts'],
+    rules: { '@typescript-eslint/no-unnecessary-condition': 'off' },
+  },
+  {
     files: ['src/domain/**/*.ts'],
     rules: {
       'no-restricted-imports': [

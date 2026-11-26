@@ -1,4 +1,4 @@
-# Project Status — 2026-11-26（STEP 05-05 live check 反映）
+# Project Status — 2026-11-26（STEP 05-06b 更新）
 
 | Phase / STEP | 状態 | 根拠・制約 |
 |---|---|---|
@@ -10,7 +10,8 @@
 | 05-03 Domain / Schema | 完了（Owner承認 2026-11-26） | canonical 型、JSON Schema 2020-12 ×8 + common、Ajv strict validator、意味検証。test 74件（Node 24）。詳細 docs/development/schema-decisions.md |
 | 05-04 Adapter | 完了（Owner承認 2026-11-26） | ports、mock adapter（12 behaviours）、contract test、Copilot mapping（証跡ベース、SDK 未導入）、diagnostics、redaction。test 111件（Node 24）。詳細 docs/development/adapter-decisions.md |
 | 05-05 Execution Guard | a〜d 完了、実 PAT live check 成功（2026-11-26 Owner 実行） | 05-05d：internal network + 自作 allowlist proxy、迂回テスト全拒否、実 Docker 29件 PASS。05-05c：Agent Worker イメージ（CA + SDK 2.0.1）、stdin のみの認証情報受け渡しと残存 0 を実測。05-05b：検証済み bundle 転送、fd 3 結果経路・nonce・期待テスト照合による独立評価、実 Docker 9件 PASS。05-05a：hardened docker run、Host watchdog（kill→inspect→rm→不在確認、不能なら halted）、実 Docker 8件 PASS。詳細 docs/development/guard-decisions.md。live coding は d まで不可 |
-| 05-06〜17 | 未着手 | 実装計画参照 |
+| 05-06 Engine / B01 | 進行中（a・b 完了 / Ownerレビュー待ち、c 未着手） | B01 シナリオ + 校正、不変 plan、Engine（mock end-to-end、実 evaluator end-to-end）。詳細 docs/development/engine-decisions.md |
+| 05-07〜17 | 未着手 | 実装計画参照 |
 
 ## GOの範囲
 技術成立性：Docker Linux amd64、SDK起動、明示PATによる認証、30モデル取得、1回の固定モデル推論、独立評価の基本例、cgroup制限、強制停止。実際に本体が実装済みという意味ではない。Agent Workerの外部通信がbridgeだったため、allowlistは未検証。Evaluatorは単純な候補2件であり悪意ある出力偽装対策は未検証。
@@ -74,3 +75,7 @@ STDIO環境変数設定で成功したが実際のtransport確認未実施。CA�
 ## Live check（2026-11-26、Owner 実行）
 - allowlist 下で SDK 認証（token）、30 モデル、`gpt-6.2-sol` のツールなし smoke（requested = observed、応答一致、767350000 Nano AIU）が成立。proxy の deny なし、残存なし。詳細 docs/evidence/live-check-2026-11-26.md。
 - live coding は 05-06 の workspace 制限・tool deny・export 実装と mock 確認の後、改めて Owner 同意を得て実施。
+
+## STEP 05-06a/b 結果（2026-11-26）
+- 追加：`benchmarks/B01/`、`src/infrastructure/workspace/{scenario-loader,candidate-transfer}.ts`、`src/domain/benchmark/planner.ts`、`src/ports/{workspace,evaluator}/`、`src/application/use-cases/run-experiment.ts`、`src/infrastructure/mock/mock-workspace.ts`、`src/infrastructure/evaluation/container-evaluator.ts`。npm `files` に `benchmarks` を追加。
+- 実測：unit 176件（pass 175 / skip 1）、実 Docker 33件 pass（校正3件、engine end-to-end 1件を含む）。ネットワーク・PAT・live AI 未使用。

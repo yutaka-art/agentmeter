@@ -47,6 +47,11 @@ export interface MockAdapterOptions {
   readonly behaviorFor?: (config: SessionConfig) => MockBehavior;
   /** Fails `dispose()` of the adapter itself (runtime stop failure). */
   readonly failRuntimeStop?: boolean;
+  /**
+   * Coding sessions only: applies the behaviour's file edits to the workspace (e.g. via the mock
+   * workspace provider). The mock itself never executes code.
+   */
+  readonly applyEdits?: (workspaceId: string, behavior: MockBehavior) => void;
 }
 
 export const DEFAULT_MOCK_MODELS: readonly ModelInfo[] = [
@@ -157,7 +162,7 @@ export class MockAgentAdapter implements AgentAdapter {
       this.#sessionCounter += 1;
       const behavior = this.#options.behaviorFor?.(config) ?? 'correct';
       const otherModel = this.#models.find((m) => m.modelId !== config.modelId)?.modelId ?? 'mock-other-model';
-      return new MockAgentSession(`mock-session-${this.#sessionCounter}`, config, behavior, otherModel, this.#options.clock);
+      return new MockAgentSession(`mock-session-${this.#sessionCounter}`, config, behavior, otherModel, this.#options.clock, this.#options.applyEdits);
     });
   }
 
@@ -208,7 +213,10 @@ class MockAgentSession implements AgentSession {
   #state: 'idle' | 'running' | 'done' | 'disposed' = 'idle';
   #abortController = new AbortController();
 
-  constructor(sessionId: string, config: SessionConfig, behavior: MockBehavior, otherModel: string, clock: Clock) {
+  readonly #applyEdits: MockAdapterOptions['applyEdits'];
+
+  constructor(sessionId: string, config: SessionConfig, behavior: MockBehavior, otherModel: string, clock: Clock, applyEdits?: MockAdapterOptions['applyEdits']) {
+    this.#applyEdits = applyEdits;
     this.sessionId = sessionId;
     this.#config = config;
     this.#behavior = behavior;
@@ -279,6 +287,7 @@ class MockAgentSession implements AgentSession {
       // Path facts only; whether a change is allowed is judged by the guard/engine, not the adapter.
       const path = this.#behavior === 'policy-violation' ? 'tests/public.test.mjs' : 'src/tasks.mjs';
       this.#emit('file.changed', null, { path, change: 'modified' });
+      if (this.#config.workspace !== null) this.#applyEdits?.(this.#config.workspace.id, this.#behavior);
     }
     this.#emit('session.completed', null, {});
 
