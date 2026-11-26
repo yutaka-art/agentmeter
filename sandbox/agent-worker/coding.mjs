@@ -12,7 +12,10 @@ import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFil
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 
 export const WORKSPACE = '/tmp/workspace';
-export const EXCLUDED_TOOLS = ['builtin:bash', 'builtin:powershell', 'builtin:web_fetch', 'mcp:*'];
+// mode "empty" requires an explicit opt-in. File tools only (names from the SDK 2.0.1 runtime's
+// bundled agent definitions and docs: view / grep / glob / edit). No `create`, no shell.
+export const AVAILABLE_TOOLS = ['builtin:view', 'builtin:grep', 'builtin:glob', 'builtin:edit'];
+export const EXCLUDED_TOOLS = ['builtin:bash', 'builtin:powershell', 'builtin:web_fetch', 'builtin:create', 'mcp:*'];
 const SAFE_SEGMENT = /^[A-Za-z0-9_-](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?$/;
 const MAX_EXPORT_BYTES = 2 * 1024 * 1024;
 const MAX_EXPORT_FILES = 200;

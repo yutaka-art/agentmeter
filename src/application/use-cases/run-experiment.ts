@@ -254,7 +254,7 @@ async function runTrial(deps: EngineDependencies, input: RunExperimentInput, pla
         return await cleanupAndFinish();
       }
     }
-    if (plan.settings.requireUsage && usage.completeness === 'missing') {
+    if (plan.settings.requireUsage && usage.completeness === 'missing' && eligibility.status === 'eligible') {
       eligibility = withReason('unverified', 'required usage missing');
     }
     if (execution.status === 'cancelled') {

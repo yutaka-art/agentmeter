@@ -34,7 +34,7 @@ benchmark-engine.md（ADR 036〜047 の範囲）、scenario-design.md（ADR 048�
 |---|---|---|---|
 | E-16 | Worker coding モード（`sandbox/agent-worker/coding.mjs`）：host の bundle を `/tmp/workspace`（tmpfs）に書き、`workingDirectory` に指定。SDK 終了後に export（link / hardlink / 特殊ファイルは issue として除外、上限 200 件・2MiB） | 書込領域を workspace に限定、停止後に転送 | 提案 |
 | E-17 | 権限ハンドラ（`permissions.onRequest`）：`read` は readable / allowed パスかつ workspace 内の実体のみ、`write` は allowed パスのみ approve-once。shell / url / mcp / memory / custom-tool / hook / extension / workflow 等は全て reject。各判断を event 化 | AT 1〜4・6。SDK permission は OS 境界の代替ではなく多層防御の1つ | 提案 |
-| E-18 | `excludedTools`：`builtin:bash`、`builtin:powershell`、`builtin:web_fetch`、`mcp:*`。実際のツール名は live 実行の `tool.execution_start` で記録し、後で allowlist 化を検討 | 型宣言からは file 系ツール名を確定できない | 提案・live で確認 |
+| E-18 | `availableTools`：`builtin:view` / `grep` / `glob` / `edit`（SDK runtime 同梱の agent 定義・docs で確認できた名前）、`excludedTools`：`builtin:bash` / `powershell` / `web_fetch` / `create`、`mcp:*`。live 1回目（2026-11-26）で mode "empty" は availableTools の明示が必須と判明し追加 | empty mode の要件、最小ツール | 提案・live 再実行で確認 |
 | E-19 | effort は SDK の対応オプションが未確認のため、明示指定は fail closed（provider default のみ） | 「明示設定非対応なら失敗」 | 提案 |
 | E-20 | CopilotAgentAdapter（Host）：各操作ごとに新しい Worker コンテナ + gateway を起動し、終了・削除確認後に結果を使用。export は削除確認後にだけ host の workspace へ反映。export に unsafe な entry があれば `policy_violation` | SDK / PAT を Host に持ち込まない、停止確認後の転送 | 提案 |
 | E-21 | proxy の deny は `error` event（origin egress_proxy）として記録 | 迂回の試みを可視化 | 提案 |

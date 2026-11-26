@@ -4,7 +4,7 @@
 // Output: exactly one JSON line of sanitized facts on stdout.
 import { readFileSync, readdirSync, lstatSync, existsSync, symlinkSync, linkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { EXCLUDED_TOOLS, WORKSPACE, decidePermission, exportWorkspace, writeWorkspace } from './coding.mjs';
+import { AVAILABLE_TOOLS, EXCLUDED_TOOLS, WORKSPACE, decidePermission, exportWorkspace, writeWorkspace } from './coding.mjs';
 
 const started = Date.now();
 const facts = { protocol: 'agentmeter.worker-probe/1', checks: {}, residual: {} };
@@ -208,7 +208,7 @@ async function coding(sdk, token, request) {
       client.createSession({
         model: request.model,
         workingDirectory: WORKSPACE,
-        tools: { excludedTools: EXCLUDED_TOOLS },
+        tools: { availableTools: AVAILABLE_TOOLS, excludedTools: EXCLUDED_TOOLS },
         state: { memory: { enabled: false }, enableCrossSessionStore: false },
         permissions: {
           onRequest: (permissionRequest) => {
