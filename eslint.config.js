@@ -90,8 +90,13 @@ export default tseslint.config(
   {
     files: ['**/*.js', '**/*.mjs'],
     languageOptions: {
-      globals: { process: 'readonly', console: 'readonly', Buffer: 'readonly', setTimeout: 'readonly', clearTimeout: 'readonly' },
+      globals: { process: 'readonly', console: 'readonly', Buffer: 'readonly', setTimeout: 'readonly', clearTimeout: 'readonly', URL: 'readonly', AbortController: 'readonly' },
     },
+  },
+  {
+    // Credential variables are overwritten deliberately to drop references as early as possible.
+    files: ['scripts/**/*.mjs', 'sandbox/**/*.mjs'],
+    rules: { 'no-useless-assignment': 'off' },
   },
   {
     files: ['**/*.cjs'],

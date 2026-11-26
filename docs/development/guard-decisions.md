@@ -132,3 +132,8 @@ isolation-policy.md、threat-model.md、Spike 証跡（isolation-spike-results.m
 
 ## 05-05 まとめ
 - a〜d の機構と実測は完了。**live coding の前提条件のうち未確認なのは「実 PAT での認証・推論が allowlist 下で成立すること」**。これは live AI と実 PAT を伴うため、Owner の明示同意を得て別手順で実施する。
+
+## live check の手順（Owner 実行、2026-11-26 準備）
+- `scripts/live-check.mjs --accept-risk [--model <id>] [--no-smoke]`：PAT を非表示プロンプトで入力 → EgressGateway を開く → Agent Worker（live-check モード）を internal network で実行 → 認証状態・モデル一覧・ツールなし smoke 1回 → usage を mapping で変換 → proxy の判断ログと後片付け結果を表示。
+- worker は SDK の `network.resolveProxy`（scope: runtime）で全リクエストを proxy に向け、`HTTPS_PROXY` も設定。auth の `login` は出力しない。
+- PAT は Host プロセスのメモリと docker CLI の stdin だけを通る。出力全体に redaction をかける。実行後は PAT の失効を推奨。
