@@ -4,6 +4,6 @@
   "private": true,
   "description": "Trusted tools inside the AgentMeter evaluator container (no network, no credentials at runtime).",
   "dependencies": {
-    "typescript": "6.0.3"
+    "typescript": "7.0.2"
   }
 }
