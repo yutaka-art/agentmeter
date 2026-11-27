@@ -1,4 +1,4 @@
-# Project Status — 2026-11-27（STEP 05-16 更新）
+# Project Status — 2026-11-27（STEP 05-15 更新）
 
 | Phase / STEP | 状態 | 根拠・制約 |
 |---|---|---|
@@ -17,11 +17,12 @@
 | 05-10 CLI | 完了（Owner承認 2026-11-27） | 全 P0 コマンド（report は json / csv、HTML は 05-11）、exit code、--accept-risk、非表示 PAT 入力。詳細 docs/development/cli-decisions.md |
 | 05-11 HTML | 完了（Owner承認 2026-11-27） | 1 ファイル・オフライン・CSP・7 画面・shareable・XSS 対策。詳細 docs/development/report-decisions.md |
 | 05-12 B02 Feature | 完了（Owner承認 2026-11-27、scenario 1.0.0） | TypeScript fixture（type stripping）、公開4 + hidden 24 = 28 テスト、元 FAIL / reference 28/28 PASS / partial FAIL。未確定点は benchmarks/B02/README.md |
-| 05-13 B03 Refactor | 実装・校正完了 / Ownerレビュー待ち | 評価用イメージ（TypeScript 6.0.3）、24 テスト（AST 構造確認を含む）、校正 4 件 |
-| 05-14 B04 Unit Test | 実装・校正完了 / Ownerレビュー待ち | mutation 評価（静的ポリシー、baseline、等価実装 2、mutant 10、critical 4）、校正 7 件。詳細 benchmarks/B04/README.md、engine-decisions E-27〜E-31 |
-| 05-15 Security / E2E | 未着手 | 実装計画参照 |
-| 05-16 CI / npm | ワークフロー作成・ローカル検証済み / Ownerレビュー待ち（GitHub 上は未実行） | Win/Linux/macOS × Node 22/24 + Linux Docker job、SHA 固定、Dependabot、pack 内容・install 検査。Node 22/Linux で 232/232。詳細 docs/development/ci-decisions.md |
-| 05-17 Release | 未着手 | 一般公開は未承認 |
+| 05-13 B03 Refactor | 完了（Owner 動作確認 2026-11-27） | 評価用イメージ（TypeScript 6.0.3）、24 テスト（AST 構造確認を含む）、校正 4 件 |
+| 05-14 B04 Unit Test | 完了（Owner 動作確認 2026-11-27） | mutation 評価（静的ポリシー、baseline、等価実装 2、mutant 10、critical 4）、校正 7 件。詳細 benchmarks/B04/README.md、engine-decisions E-27〜E-31 |
+| 05-15 Security / E2E | 実装・検証完了 / Ownerレビュー待ち | CLI 経由の B01〜B04 E2E、中断、持続的 fork bomb・SIGTERM 無視・常駐子プロセス、Docker daemon 不達時の fail closed、秘密スキャン（`npm run scan:secrets`）、PAT 運用手順。詳細 docs/development/security-acceptance-matrix.md、docs/security/pat-guide.md |
+| 05-16 CI / npm | ローカル検証済み（Owner 動作確認 2026-11-27、GitHub 上は未実行） | Win/Linux/macOS × Node 22/24 + Linux Docker job、SHA 固定、Dependabot、pack 内容・install 検査。Node 22/Linux で 232/232。詳細 docs/development/ci-decisions.md |
+| レポート改善 | 完了（Owner 了承 2026-11-27、細部は後日調整） | 平易な「まとめ」、用語集、日本語 / English、試験用データ表示。report-decisions H-10〜H-14 |
+| 05-17 Release | 未着手 | 一般公開は未承認。12/18 登壇はローカルデモ + 実測結果を基本線 |
 
 ## GOの範囲
 技術成立性：Docker Linux amd64、SDK起動、明示PATによる認証、30モデル取得、1回の固定モデル推論、独立評価の基本例、cgroup制限、強制停止。実際に本体が実装済みという意味ではない。Agent Workerの外部通信がbridgeだったため、allowlistは未検証。Evaluatorは単純な候補2件であり悪意ある出力偽装対策は未検証。

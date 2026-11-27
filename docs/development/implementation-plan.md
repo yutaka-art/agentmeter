@@ -18,7 +18,7 @@
 | 05-12 | B02 Feature | sort、校正 | 未着手 |
 | 05-13 | B03 Refactor | structural+dynamic | 未着手 |
 | 05-14 | B04 Unit Test | mutation評価、偽装対策 | 実装・校正完了 |
-| 05-15 | Security / E2E | 枯渇・漏洩・迂回・platform・回帰 | 未着手 |
+| 05-15 | Security / E2E | 枯渇・漏洩・迂回・platform・回帰 | 実装・検証完了（macOS・Linux 実 Docker は未実測） |
 | 05-16 | CI/CD / npm | build、pack、install、supply chain | ワークフロー作成・ローカル検証（GitHub 未実行） |
 | 05-17 | Release Readiness | P0 checklist/Owner GO/デモ | 未着手 |
 

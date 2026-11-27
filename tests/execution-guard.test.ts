@@ -191,6 +191,16 @@ describe('docker execution guard lifecycle (fake docker)', () => {
     await assert.rejects(guard.run(request(), new AbortController().signal), GuardHaltedError);
   });
 
+  it('treats an unreachable Docker daemon during cleanup as not verified (never as absent)', async () => {
+    const down = { code: 1, stdout: '', stderr: 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?', timedOut: false };
+    const runner = new FakeRunner({ exitAfterMs: null, inspect: down, rm: down, verify: down, killExitsProcess: false });
+    const guard = guardWith(runner);
+    const result = await guard.run(request({ deadlineMs: 20 }), new AbortController().signal);
+    assert.equal(result.cleanup.verifiedAbsent, false);
+    assert.equal(guard.halted, true);
+    await assert.rejects(guard.run(request(), new AbortController().signal), GuardHaltedError);
+  });
+
   it('treats a timed-out verification as not verified', async () => {
     const runner = new FakeRunner({ exitAfterMs: 1, verify: { code: null, stdout: '', stderr: '', timedOut: true } });
     const guard = guardWith(runner);
