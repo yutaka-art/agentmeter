@@ -16,5 +16,6 @@ cli-reference.md（ADR 079〜089 の範囲）に基づく。
 | L-10 | Ctrl+C で AbortSignal を発火し、実行中のコンテナを kill / 削除してから exit 130 | 中断時の後片付け | 提案 |
 | L-11 | エラー表示は sanitize（PAT 形式・home パスの除去）し、stack trace は出さない | 秘密・パスの漏えい防止 | 提案 |
 | L-12 | mock adapter はファイルを編集しないため、`run --adapter mock` の B01 は常に FAILED（exit 1）。パイプライン確認用 | mock の性質 | 提案 |
+| L-13 | `--timeout` / `--evaluation-timeout` の既定値を各課題の定義値（B01 120/60 秒、B02〜B04 180/180 秒など）にする。cli-reference の固定既定値（120 / 60）からの変更。指定時はその値を plan と engine の両方に使う | 従来は agent が plan 値（120 秒固定）、評価が課題定義値を使い、plan の記録と実際がずれていた。B02〜B04 は 180 秒前提 | 提案（2026-11-27、実測準備で発見） |
 
 実測：unit 211件（pass 210 / skip 1）、実 Docker 36件 pass（doctor・mock run の end-to-end を含む）。compiled CLI で benchmarks / doctor（mock・copilot）/ results / analyze を確認、残存コンテナ 0。

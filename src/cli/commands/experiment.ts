@@ -95,9 +95,11 @@ export async function experimentCommand(kind: 'run' | 'compare', args: readonly 
   const seed = str(values, 'seed') === undefined ? (strategy === 'balanced' || strategy === 'random' ? Math.floor(Math.random() * 2 ** 31) : null) : int(values, 'seed', 0, 0, 4294967295);
   const trials = int(values, 'trials', kind === 'compare' ? 3 : 1, 1, 20);
   const requireUsage = values['require-usage'] === true;
-  const runtime = await scenarioRuntime(ctx, benchmark);
-  const timeoutSeconds = int(values, 'timeout', 120, 1, 3600);
-  const evaluationTimeoutSeconds = int(values, 'evaluation-timeout', 60, 1, 3600);
+  const scenarioDefaults = await scenarioRuntime(ctx, benchmark);
+  // Defaults come from the scenario definition so the plan records what the engine really uses.
+  const timeoutSeconds = int(values, 'timeout', scenarioDefaults.definition.timeoutSeconds, 1, 3600);
+  const evaluationTimeoutSeconds = int(values, 'evaluation-timeout', scenarioDefaults.evaluationTimeoutSeconds, 1, 3600);
+  const runtime: ScenarioRuntime = { ...scenarioDefaults, evaluationTimeoutSeconds };
   const budget = parseBudget(str(values, 'budget'));
 
   const guard = createGuard();
