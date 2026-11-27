@@ -75,6 +75,75 @@ function processesWithNeedleInEnv(needle) {
 const SMOKE_PROMPT = 'Reply with exactly OK and nothing else.';
 const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/;
 
+const SHORT_TEXT = /^[\p{L}\p{N} ._:/()+,&'-]{1,100}$/u;
+const shortText = (v) => (typeof v === 'string' && SHORT_TEXT.test(v) ? v : null);
+
+/** Finite non-negative number as a plain decimal string (no exponent); null otherwise. */
+function decimalString(v) {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) return null;
+  if (Number.isInteger(v) && Number.isSafeInteger(v)) return String(v);
+  const fixed = v.toFixed(12).replace(/0+$/, '').replace(/\.$/, '');
+  return /^[0-9]+(\.[0-9]{1,12})?$/.test(fixed) ? fixed : null;
+}
+const positiveInt = (v) => (Number.isSafeInteger(v) && v > 0 ? v : null);
+const percent = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100 ? v : null);
+
+function tokenPrices(p) {
+  if (p === null || typeof p !== 'object') return null;
+  return {
+    input: decimalString(p.inputPrice),
+    output: decimalString(p.outputPrice),
+    cacheRead: decimalString(p.cacheReadPrice),
+    cacheWrite: decimalString(p.cacheWritePrice),
+    cacheWrite1h: decimalString(p.cacheWrite1hPrice),
+    maxPromptTokens: positiveInt(p.maxPromptTokens),
+  };
+}
+
+/** Non-secret model metadata (STEP 05-17 A-1): names, vendor, efforts and published billing data only. */
+function modelDetails(models, units) {
+  const out = [];
+  for (const m of models) {
+    if (typeof m?.id !== 'string' || !MODEL_ID.test(m.id)) continue;
+    const b = m.billing && typeof m.billing === 'object' ? m.billing : null;
+    const tp = b && b.tokenPrices && typeof b.tokenPrices === 'object' ? b.tokenPrices : null;
+    const efforts = Array.isArray(m.supportedReasoningEfforts) ? m.supportedReasoningEfforts.map(shortText).filter((e) => e !== null).slice(0, 20) : null;
+    out.push({
+      id: m.id,
+      name: shortText(m.name),
+      vendor: shortText(m.vendor),
+      efforts,
+      billing:
+        b === null
+          ? null
+          : {
+              unit: units.get(m.id) ?? null,
+              multiplier: decimalString(b.multiplier),
+              batchSize: tp ? positiveInt(tp.batchSize) : null,
+              standard: tokenPrices(tp),
+              longContext: tp ? tokenPrices(tp.longContext) : null,
+              discountPercent: percent(b.discountPercent),
+              promo: b.promo && typeof b.promo === 'object' ? { discountPercent: percent(b.promo.discountPercent), endsAt: typeof b.promo.endsAt === 'string' && /^\d{4}-\d{2}-\d{2}T[0-9:.]+Z$/.test(b.promo.endsAt) ? b.promo.endsAt : null } : null,
+            },
+    });
+  }
+  return out;
+}
+
+/** Price units are an experimental RPC; failure leaves units unknown (never guessed). */
+async function priceUnits(client) {
+  const units = new Map();
+  try {
+    const result = await withTimeout(client.rpc.models.listTokenPriceUnits(), 30_000, 'listTokenPriceUnits');
+    for (const u of Array.isArray(result?.units) ? result.units : []) {
+      if (typeof u?.modelId === 'string' && (u.unit === 'nano_aiu' || u.unit === 'ai_credits')) units.set(u.modelId, u.unit);
+    }
+  } catch {
+    /* unknown units */
+  }
+  return units;
+}
+
 /**
  * live-check mode (STEP 05-05d live verification, Owner-approved): authenticate with the PAT from
  * stdin, list models and optionally run ONE tool-less smoke prompt, all through the egress proxy.
@@ -101,6 +170,7 @@ async function liveCheck(sdk, token, request) {
     if (!live.auth.isAuthenticated) return;
     const models = await withTimeout(client.listModels(), 30_000, 'listModels');
     live.models = { count: models.length, ids: models.map((m) => m.id).filter((id) => typeof id === 'string' && MODEL_ID.test(id)) };
+    live.models.details = modelDetails(models, await priceUnits(client));
     const smokeModel = typeof request.smokeModel === 'string' ? request.smokeModel : null;
     if (smokeModel === null) return;
     if (!live.models.ids.includes(smokeModel)) {

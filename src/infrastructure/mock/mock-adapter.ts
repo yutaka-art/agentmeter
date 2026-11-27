@@ -62,6 +62,16 @@ export const DEFAULT_MOCK_MODELS: readonly ModelInfo[] = [
     provider: 'mock',
     capabilities: { tools: 'supported' },
     supportedEfforts: ['low', 'medium', 'high'],
+    pricing: {
+      source: 'copilot-models-list',
+      unit: 'nano_aiu',
+      multiplier: '1',
+      batchSize: 1000,
+      standard: { input: '490000', output: '5000000', cacheRead: '50000', cacheWrite: '625000', cacheWrite1h: null, maxPromptTokens: 128000 },
+      longContext: null,
+      discountPercent: null,
+      promo: null,
+    },
   },
   {
     modelId: 'mock-model-b',

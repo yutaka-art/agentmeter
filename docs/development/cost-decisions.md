@@ -14,5 +14,7 @@ cost-analyzer.md（ADR 068〜078 の範囲）に基づく。実装は `src/domai
 | C-8 | 構成ごとの集計：attempted（失敗・除外を含む全試行）、withReportedCost、reportedCoverage、reportedTotal（全試行が complete のときだけ。部分合計は `reportedKnownSubtotal` として別名）、eligiblePassed、costPerSuccess（total ÷ eligible かつ passed、商と余りの整数。0 成功・不完全なら null） | 「known subtotal を真の total と呼ばない」「費用/成功は全 attempted の完全費用 ÷ eligible passed」 | 提案 |
 | C-9 | cacheReadRatio = cacheRead ÷ input（input が cache を含む場合のみ、input 0 なら null） | 分母の定義 | 提案 |
 | C-10 | `analysis/cost-analysis.json`（kind `agentmeter.cost-analysis`、新 schema）として保存、再生成可能（mutable） | data-model の analysis 配置 | 提案 |
+| C-11 | モデルの価格情報：SDK `listModels()` の `billing`（multiplier、tokenPrices、batchSize、longContext、discount、promo）と `rpc.models.listTokenPriceUnits()` の単位を Agent Worker で取り出し、Host で再検証して model snapshot の `pricing`（任意項目、schema v1 のまま後方互換）に保存。価格は 10 進文字列で厳密に保持、不正値は null。SDK 上は experimental | P0「価格/能力 snapshot」。`models --pricing` で表示 | 提案（2026-11-28） |
+| C-12 | 推定コスト（Estimated）：Σ tokens × 価格 ÷ batchSize（呼び出し単位、prompt が standard の maxPromptTokens を超える呼び出しは longContext 価格、ない場合は unsupported）。単位 ai_credits は ×10^9 で Nano AIU に換算。有理数で厳密に計算し試行ごとに 1 回だけ四捨五入。1h cache write は区別できないため 5 分の価格を使い警告、promo 割引は適用せず警告。報告値・再計算値とは別に保持し、予算判定・成功あたりコストには使わない | cost-analyzer.md の Reported / Recalculated / Estimated 分離。live check の値（767350000）を empirical rule と同じ価格で再現するテストで式を確認 | 提案（2026-11-28） |
 
 実測：live 5 件の per-call データと PoC log-01（totals）で reported と完全一致（unit test）。

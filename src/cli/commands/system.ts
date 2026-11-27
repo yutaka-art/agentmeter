@@ -22,7 +22,6 @@ function adapterOf(values: Record<string, unknown>): 'copilot' | 'mock' {
 export async function modelsCommand(args: readonly string[], ctx: CliContext): Promise<number> {
   const values = parseCommand(args, { adapter: { type: 'string' }, vendor: { type: 'string' }, model: { type: 'string' }, pricing: { type: 'boolean' } });
   const out = outputOptions(values);
-  if (values.pricing === true) throw new UsageError('--pricing is not available: price metadata is not captured in this version');
   const adapterId = adapterOf(values);
   let adapter: AgentAdapter;
   let clear = (): void => undefined;
@@ -41,7 +40,16 @@ export async function modelsCommand(args: readonly string[], ctx: CliContext): P
     if (model !== undefined) models = models.filter((m) => m.modelId === model);
     const rows = models.map((m) => ({ ...m, fixedModel: !isAutoRoutedModel(m.modelId) }));
     if (out.format === 'json') emitJson(ctx.io, { adapter: adapterId, models: rows });
-    else ctx.io.stdout(table(['MODEL', 'NAME', 'VENDOR', 'PROVIDER', 'FIXED'], rows.map((m) => [m.modelId, m.displayName ?? '-', m.vendor ?? '-', m.provider ?? '-', m.fixedModel ? 'yes' : 'no (auto routing)'])));
+    else if (values.pricing === true) {
+      const price = (m: ModelInfo, k: 'input' | 'cacheRead' | 'cacheWrite' | 'output') => m.pricing?.standard?.[k] ?? '-';
+      ctx.io.stdout(
+        table(
+          ['MODEL', 'VENDOR', 'UNIT', 'PER_TOKENS', 'INPUT', 'CACHE_READ', 'CACHE_WRITE', 'OUTPUT', 'MULTIPLIER'],
+          rows.map((m) => [m.modelId, m.vendor ?? '-', m.pricing?.unit ?? '-', m.pricing?.batchSize === null || m.pricing?.batchSize === undefined ? '-' : String(m.pricing.batchSize), price(m, 'input'), price(m, 'cacheRead'), price(m, 'cacheWrite'), price(m, 'output'), m.pricing?.multiplier ?? '-']),
+        ),
+      );
+      ctx.io.stdout('Prices are the model catalog values at discovery time (experimental SDK data), per PER_TOKENS tokens in UNIT. Not converted to money.\n');
+    } else ctx.io.stdout(table(['MODEL', 'NAME', 'VENDOR', 'PROVIDER', 'FIXED'], rows.map((m) => [m.modelId, m.displayName ?? '-', m.vendor ?? '-', m.provider ?? '-', m.fixedModel ? 'yes' : 'no (auto routing)'])));
     return models.length === 0 && model !== undefined ? ExitCode.InvalidConfiguration : ExitCode.Success;
   } finally {
     clear();

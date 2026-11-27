@@ -38,6 +38,8 @@ export interface ReportOverview {
     readonly totalCost: AiuAmount | null;
     readonly costComplete: boolean;
     readonly costPerSuccess: AiuAmount | null;
+    /** Estimate from published token prices (all attempted trials); null when not available. */
+    readonly estimatedTotal: AiuAmount | null;
     readonly medianAgentSeconds: number | null;
   }[];
   /** Per-metric facts; ties list every model. Empty when the metric is not comparable. */
@@ -81,6 +83,8 @@ export interface ReportViewModel {
       readonly basis: string;
       readonly reconciliation: string;
       readonly difference: string | null;
+      readonly estimated: string | null;
+      readonly estimatedStatus: string;
       readonly breakdown: { readonly uncachedInput: string; readonly cacheRead: string; readonly cacheWrite: string; readonly output: string } | null;
       readonly warnings: readonly string[];
     }[];
@@ -147,7 +151,7 @@ const argExtreme = <T>(items: readonly T[], value: (t: T) => number | bigint | n
   return items.filter((_, i) => defined[i] === target).map(name);
 };
 
-function overview(records: ExperimentRecords, summary: ExperimentSummary): ReportOverview {
+function overview(records: ExperimentRecords, summary: ExperimentSummary, cost: CostAnalysis): ReportOverview {
   const configs = summary.configurations;
   const trialsPerModel = configs.length === 0 ? 0 : Math.max(...configs.map((c) => c.counts.planned));
   const models = configs.map((c) => ({
@@ -163,6 +167,7 @@ function overview(records: ExperimentRecords, summary: ExperimentSummary): Repor
     totalCost: toAiu(c.cost?.reportedTotal),
     costComplete: c.cost !== null && c.cost.reportedTotal !== null,
     costPerSuccess: toAiu(c.cost?.costPerSuccess?.quotient),
+    estimatedTotal: toAiu(cost.configurations.find((x) => x.configurationId === c.configurationId)?.estimatedTotal),
     medianAgentSeconds: c.distributions.agentMs.median === null ? null : Math.round(c.distributions.agentMs.median / 100) / 10,
   }));
   return {
@@ -207,7 +212,7 @@ export function buildViewModel(records: ExperimentRecords, summary: ExperimentSu
   return {
     generatedAt: options.generatedAt,
     shareable,
-    overview: overview(records, summary),
+    overview: overview(records, summary, cost),
     experiment: {
       experimentId: manifest.experimentId,
       origin: manifest.origin,
@@ -237,6 +242,8 @@ export function buildViewModel(records: ExperimentRecords, summary: ExperimentSu
         basis: t.recalculated.basis,
         reconciliation: t.reconciliation.status,
         difference: t.reconciliation.difference,
+        estimated: t.estimated.total,
+        estimatedStatus: t.estimated.status,
         breakdown: t.recalculated.breakdown,
         warnings: t.recalculated.warnings,
       })),

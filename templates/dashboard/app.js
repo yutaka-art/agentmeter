@@ -86,6 +86,7 @@
       noEligible: '比較できる試行なし',
       costPerSuccess: '成功 1 回あたりのコスト',
       totalCost: '消費した利用量（合計）',
+      estimated: '価格表からの推定（合計）',
       medianTime: '作業時間（中央値）',
       seconds: (v) => `${v} 秒`,
       none: '—',
@@ -119,6 +120,7 @@
       noEligible: 'no comparable trials',
       costPerSuccess: 'Cost per success',
       totalCost: 'Usage consumed (total)',
+      estimated: 'Estimate from price list (total)',
       medianTime: 'Working time (median)',
       seconds: (v) => `${v} s`,
       none: '—',
@@ -148,6 +150,7 @@
       ['対象外（excluded）', '指定と違うモデルが動いた、許可されていないファイルを変更した、など公平な比較に使えない試行。'],
       ['未確認（unverified）', 'どのモデルが動いたかを確認できなかった試行。比較には使いません。'],
       ['AIU / Nano AIU', 'GitHub Copilot が報告する利用量の単位。1 AIU = 10億 Nano AIU。金額やプレミアムリクエストには換算しません。'],
+      ['価格表からの推定', 'モデルの公開価格（実行時に取得）とトークン数から計算した参考値。GitHub が報告した利用量とは別に表示し、予算判定には使いません。'],
       ['成功 1 回あたりのコスト', '失敗した試行も含めた消費量の合計 ÷ 成功回数。「1 回成功させるのに平均どれだけ使ったか」の目安です。'],
       ['作業時間（中央値）', 'AI が課題に取り組んだ時間の真ん中の値。採点や後片付けの時間は含みません。'],
       ['キャッシュ', '以前送った入力の再利用。多いほど同じ作業でも消費量が下がることがあります（Cache Analysis を参照）。'],
@@ -160,6 +163,7 @@
       ['Excluded', 'Not usable for a fair comparison, e.g. a different model ran or a forbidden file was changed.'],
       ['Unverified', 'The model that actually ran could not be confirmed; not used for comparison.'],
       ['AIU / Nano AIU', 'Usage units reported by GitHub Copilot; 1 AIU = 10^9 Nano AIU. Not converted to money or premium requests.'],
+      ['Estimate from price list', 'Reference value from the model catalog prices captured at run time and the token counts. Shown apart from the usage GitHub reported; never used for budgets.'],
       ['Cost per success', 'Total usage of all trials (failures included) ÷ successes: what one success costs on average.'],
       ['Working time (median)', 'Middle value of the time the AI spent on the task, excluding grading and cleanup.'],
       ['Cache', 'Reuse of previously sent input; more reuse can lower usage for the same work (see Cache Analysis).'],
@@ -183,6 +187,7 @@
       kpi(tt.success, rate, m.eligible === 0 ? null : tt.times(m.passed, m.eligible)),
       kpi(tt.costPerSuccess, cps),
       kpi(tt.totalCost, total, null, 'small'),
+      m.estimatedTotal ? kpi(tt.estimated, `${m.estimatedTotal.display} AIU`, null, 'small') : null,
       kpi(tt.medianTime, m.medianAgentSeconds === null ? tt.none : tt.seconds(m.medianAgentSeconds), null, 'small'),
       m.excluded + m.unverified + m.notStarted > 0 ? el('p', { class: 'note' }, tt.excludedNote(m)) : null,
     ]);
@@ -249,9 +254,9 @@
       const r = data.cost.rule;
       return [
         el('h2', {}, 'Cost Analysis'),
-        el('p', { class: 'note' }, `Unit: Nano AIU (exact integers). Recalculation rule ${r.ruleId} v${r.ruleVersion} is ${r.applicability}, validated for: ${r.validatedModels.join(', ') || 'none'}. Reported values are never overwritten. Estimated cost is not implemented.`),
-        tableOf(['Model', 'Attempted', 'With reported cost', 'Coverage', 'Reported total', 'Cost per success'], data.configurations.map((x) => [x.modelId, x.counts.attempted, x.cost ? Math.round((x.cost.reportedCoverage || 0) * x.counts.attempted) : null, x.cost ? pct(x.cost.reportedCoverage) : null, x.cost ? (x.cost.reportedTotal === null ? 'incomplete' : x.cost.reportedTotal) : null, x.cost && x.cost.costPerSuccess ? x.cost.costPerSuccess.quotient : '—'])),
-        tableOf(['Trial', 'Model', 'Reported', 'Status', 'Recalculated', 'Status', 'Basis', 'Reconciliation', 'Difference'], data.cost.trials.map((t) => [t.trialId, modelOf(t.configurationId), t.reported, t.reportedStatus, t.recalculated, t.recalculatedStatus, t.basis, t.reconciliation, t.difference]), 'Per trial'),
+        el('p', { class: 'note' }, `Unit: Nano AIU (exact integers). Recalculation rule ${r.ruleId} v${r.ruleVersion} is ${r.applicability}, validated for: ${r.validatedModels.join(', ') || 'none'}. Reported values are never overwritten. Estimates use the model catalog prices captured at run time (experimental SDK data) and are reference values only.`),
+        tableOf(['Model', 'Attempted', 'With reported cost', 'Coverage', 'Reported total', 'Cost per success', 'Estimated total (price list)'], data.configurations.map((x) => { const o = data.overview.models.find((m) => m.modelId === x.modelId); return [x.modelId, x.counts.attempted, x.cost ? Math.round((x.cost.reportedCoverage || 0) * x.counts.attempted) : null, x.cost ? pct(x.cost.reportedCoverage) : null, x.cost ? (x.cost.reportedTotal === null ? 'incomplete' : x.cost.reportedTotal) : null, x.cost && x.cost.costPerSuccess ? x.cost.costPerSuccess.quotient : '—', o && o.estimatedTotal ? o.estimatedTotal.nanoAiu : 'not available']; })),
+        tableOf(['Trial', 'Model', 'Reported', 'Status', 'Recalculated', 'Status', 'Basis', 'Reconciliation', 'Difference', 'Estimated (price list)', 'Status'], data.cost.trials.map((t) => [t.trialId, modelOf(t.configurationId), t.reported, t.reportedStatus, t.recalculated, t.recalculatedStatus, t.basis, t.reconciliation, t.difference, t.estimated, t.estimatedStatus]), 'Per trial'),
         tableOf(['Trial', 'Uncached input', 'Cache read', 'Cache write', 'Output'], data.cost.trials.filter((t) => t.breakdown).map((t) => [t.trialId, t.breakdown.uncachedInput, t.breakdown.cacheRead, t.breakdown.cacheWrite, t.breakdown.output]), 'Cost drivers (recalculated components, absolute values)'),
       ];
     },

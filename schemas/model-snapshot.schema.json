@@ -30,7 +30,8 @@
               { "type": "array", "items": { "$ref": "common.schema.json#/$defs/shortText" }, "maxItems": 20, "uniqueItems": true },
               { "type": "null" }
             ]
-          }
+          },
+          "pricing": { "oneOf": [{ "$ref": "#/$defs/pricing" }, { "type": "null" }] }
         },
         "required": ["modelId", "displayName", "vendor", "provider", "capabilities", "supportedEfforts"],
         "additionalProperties": false
@@ -38,5 +39,56 @@
     }
   },
   "required": ["kind", "schemaVersion", "experimentId", "capturedAt", "origin", "models"],
-  "additionalProperties": false
+  "additionalProperties": false,
+  "$defs": {
+    "decimal": { "oneOf": [{ "type": "string", "pattern": "^(0|[1-9][0-9]{0,17})(\\.[0-9]{1,12})?$" }, { "type": "null" }] },
+    "positiveInt": { "oneOf": [{ "type": "integer", "minimum": 1, "maximum": 9007199254740991 }, { "type": "null" }] },
+    "percent": { "oneOf": [{ "type": "number", "minimum": 0, "maximum": 100 }, { "type": "null" }] },
+    "prices": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "input": { "$ref": "#/$defs/decimal" },
+            "output": { "$ref": "#/$defs/decimal" },
+            "cacheRead": { "$ref": "#/$defs/decimal" },
+            "cacheWrite": { "$ref": "#/$defs/decimal" },
+            "cacheWrite1h": { "$ref": "#/$defs/decimal" },
+            "maxPromptTokens": { "$ref": "#/$defs/positiveInt" }
+          },
+          "required": ["input", "output", "cacheRead", "cacheWrite", "cacheWrite1h", "maxPromptTokens"],
+          "additionalProperties": false
+        },
+        { "type": "null" }
+      ]
+    },
+    "pricing": {
+      "type": "object",
+      "properties": {
+        "source": { "const": "copilot-models-list" },
+        "unit": { "oneOf": [{ "enum": ["nano_aiu", "ai_credits"] }, { "type": "null" }] },
+        "multiplier": { "$ref": "#/$defs/decimal" },
+        "batchSize": { "$ref": "#/$defs/positiveInt" },
+        "standard": { "$ref": "#/$defs/prices" },
+        "longContext": { "$ref": "#/$defs/prices" },
+        "discountPercent": { "$ref": "#/$defs/percent" },
+        "promo": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "discountPercent": { "$ref": "#/$defs/percent" },
+                "endsAt": { "oneOf": [{ "$ref": "common.schema.json#/$defs/dateTime" }, { "type": "null" }] }
+              },
+              "required": ["discountPercent", "endsAt"],
+              "additionalProperties": false
+            },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["source", "unit", "multiplier", "batchSize", "standard", "longContext", "discountPercent", "promo"],
+      "additionalProperties": false
+    }
+  }
 }

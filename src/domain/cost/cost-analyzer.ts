@@ -3,6 +3,7 @@ import type { Observed, TriState } from '../common.js';
 import type { ExperimentRecords, TrialRecords } from '../benchmark/consistency.js';
 import type { Versioned } from '../schema-kinds.js';
 import type { CallUsage, TokenUsage, UsageRecord } from '../profiling/usage.js';
+import type { ModelPricing } from '../models/model-snapshot.js';
 import type { NanoAiu } from './nano-aiu.js';
 import { nanoAiuFromBigInt, nanoAiuToBigInt } from './nano-aiu.js';
 
@@ -76,6 +77,8 @@ export interface TrialCost {
   readonly reported: { readonly status: 'complete' | 'incomplete' | 'missing'; readonly amount: NanoAiu | null };
   readonly recalculated: Recalculation;
   readonly reconciliation: Reconciliation;
+  /** Estimate from published token prices; separate from reported and recalculated cost. */
+  readonly estimated: Estimate;
   /** cacheRead / input when input includes cache; null when undefined or input is 0. */
   readonly cacheReadRatio: number | null;
 }
@@ -93,6 +96,8 @@ export interface ConfigurationCost {
   readonly eligiblePassed: number;
   /** reportedTotal ÷ eligible passed (integer division, remainder kept); null for 0 successes or incomplete cost. */
   readonly costPerSuccess: { readonly quotient: NanoAiu; readonly remainder: NanoAiu } | null;
+  /** Sum of estimates over all attempted trials; null unless every attempted trial has one. */
+  readonly estimatedTotal: NanoAiu | null;
 }
 
 export interface CostAnalysis extends Versioned<'agentmeter.cost-analysis'> {
@@ -174,6 +179,90 @@ export function recalculate(usage: UsageRecord, rule: CostRule = EMPIRICAL_RULE_
   };
 }
 
+// ---- Estimated cost from the model snapshot's published token prices (STEP 05-17 A-2) ----------
+
+/**
+ * Estimated cost = Σ tokens × (price per batch ÷ batch size), from the token prices the model
+ * catalog published at discovery time. It is an estimate: kept apart from reported and recalculated
+ * cost, never used for budgets, never converted to money. Exact rational arithmetic, rounded half up
+ * to whole Nano AIU once per trial.
+ */
+export interface Estimate {
+  readonly status: CalculationStatus;
+  readonly source: 'model-snapshot-token-prices';
+  readonly basis: 'per_call' | 'totals' | 'none';
+  readonly total: NanoAiu | null;
+  readonly warnings: readonly string[];
+}
+
+/** Price decimals are scaled to 10^12 (DECIMAL_STRING allows at most 12 fraction digits). */
+const PRICE_SCALE = 10n ** 12n;
+const NANO_PER_AI_CREDIT = 1_000_000_000n;
+
+function scaledDecimal(value: string): bigint {
+  const [whole = '0', fraction = ''] = value.split('.');
+  return BigInt(whole) * PRICE_SCALE + BigInt(fraction.padEnd(12, '0').slice(0, 12) || '0');
+}
+
+export function estimateCost(usage: UsageRecord, requestedModel: string, pricingFor: (modelId: string) => ModelPricing | null | undefined): Estimate {
+  const base = { source: 'model-snapshot-token-prices' as const };
+  const warnings: string[] = ['catalog_prices_experimental'];
+  const fail = (status: CalculationStatus, basis: Estimate['basis'], warning: string): Estimate => ({ ...base, status, basis, total: null, warnings: [...warnings, warning] });
+  if (usage.inputIncludesCache === 'unknown') return fail('incomplete', 'none', 'input_cache_semantics_unknown');
+  const perCall = usage.calls.length > 0 && usage.calls.every((c) => counts(c.tokens) !== null);
+  if (!perCall && usage.completeness !== 'complete') return fail('incomplete', 'none', 'usage_incomplete');
+  const basis: Estimate['basis'] = perCall ? 'per_call' : 'totals';
+  if (!perCall) warnings.push('aggregate_only: per-call tokens unavailable, totals used');
+  const sets: { model: string; tokens: TokenUsage }[] = perCall
+    ? usage.calls.map((c) => ({ model: c.model ?? requestedModel, tokens: c.tokens }))
+    : [{ model: requestedModel, tokens: usage.totals }];
+  if (perCall && usage.calls.some((c) => c.model === null)) warnings.push('call_model_not_observed: requested model prices used');
+  // Numerator in Nano AIU × PRICE_SCALE × (product of batch sizes is avoided by dividing per set).
+  let numerator = 0n;
+  let denominator = 1n;
+  for (const set of sets) {
+    const c = counts(set.tokens);
+    if (c === null) return fail('incomplete', basis, 'token_counts_missing');
+    const u = uncached(c, usage.inputIncludesCache);
+    if (u === null || u < 0n) return fail('invalid', basis, 'negative_uncached_input');
+    const pricing = pricingFor(set.model);
+    if (pricing === null || pricing === undefined || pricing.standard === null) return fail('unsupported', basis, `price_unavailable: ${set.model}`);
+    if (pricing.unit === null) return fail('unsupported', basis, `price_unit_unknown: ${set.model}`);
+    if (pricing.batchSize === null) return fail('unsupported', basis, `batch_size_unknown: ${set.model}`);
+    const prompt = u + c.cacheRead + c.cacheWrite;
+    let tier = pricing.standard;
+    const limit = pricing.standard.maxPromptTokens;
+    if (limit !== null && prompt > BigInt(limit)) {
+      if (!perCall) return fail('incomplete', basis, 'tier_unknown: totals exceed the standard prompt budget');
+      if (pricing.longContext === null) return fail('unsupported', basis, `long_context_price_unavailable: ${set.model}`);
+      tier = pricing.longContext;
+      if (!warnings.includes('long_context_tier_applied')) warnings.push('long_context_tier_applied');
+    }
+    const parts: [bigint, string | null][] = [
+      [u, tier.input],
+      [c.cacheRead, tier.cacheRead],
+      [c.cacheWrite, tier.cacheWrite],
+      [c.output, tier.output],
+    ];
+    let setSum = 0n;
+    for (const [tokens, price] of parts) {
+      if (tokens === 0n) continue;
+      if (price === null) return fail('unsupported', basis, `price_component_missing: ${set.model}`);
+      setSum += tokens * scaledDecimal(price);
+    }
+    if (pricing.unit === 'ai_credits') setSum *= NANO_PER_AI_CREDIT;
+    // Add setSum / batchSize to numerator / denominator exactly.
+    const batch = BigInt(pricing.batchSize);
+    numerator = numerator * batch + setSum * denominator;
+    denominator *= batch;
+    if (c.cacheWrite > 0n && !warnings.includes('cache_write_1h_not_distinguished')) warnings.push('cache_write_1h_not_distinguished');
+    if (pricing.promo !== null && !warnings.includes('promotion_not_applied')) warnings.push('promotion_not_applied');
+  }
+  const scale = denominator * PRICE_SCALE;
+  const total = (numerator * 2n + scale) / (scale * 2n);
+  return { ...base, status: 'calculated', basis, total: nanoAiuFromBigInt(total), warnings };
+}
+
 export function reconcile(reported: Observed<NanoAiu>, usageComplete: boolean, recalculated: Recalculation): Reconciliation {
   if (recalculated.status === 'unsupported') return { status: 'unsupported', difference: null };
   if (recalculated.status === 'invalid') return { status: 'invalid', difference: null };
@@ -190,7 +279,7 @@ export function cacheReadRatio(usage: UsageRecord): number | null {
   return cacheRead.value / input.value;
 }
 
-function trialCost(trial: TrialRecords, rule: CostRule): TrialCost {
+function trialCost(trial: TrialRecords, rule: CostRule, pricingFor: (modelId: string) => ModelPricing | null | undefined): TrialCost {
   const usage = trial.usage;
   const base = { trialId: trial.result.trialId, configurationId: trial.result.configurationId };
   if (usage === undefined) {
@@ -199,6 +288,7 @@ function trialCost(trial: TrialRecords, rule: CostRule): TrialCost {
       reported: { status: 'missing', amount: null },
       recalculated: { status: 'incomplete', applicability: rule.applicability, ruleId: rule.ruleId, ruleVersion: rule.ruleVersion, basis: 'none', total: null, breakdown: null, warnings: ['usage_missing'] },
       reconciliation: { status: 'unavailable', difference: null },
+      estimated: { status: 'incomplete', source: 'model-snapshot-token-prices', basis: 'none', total: null, warnings: ['usage_missing'] },
       cacheReadRatio: null,
     };
   }
@@ -209,12 +299,14 @@ function trialCost(trial: TrialRecords, rule: CostRule): TrialCost {
     reported: { status: !isObserved(amount) ? 'missing' : usage.completeness === 'complete' ? 'complete' : 'incomplete', amount: isObserved(amount) ? amount.value : null },
     recalculated,
     reconciliation: reconcile(amount, usage.completeness === 'complete', recalculated),
+    estimated: estimateCost(usage, trial.result.model.requested, pricingFor),
     cacheReadRatio: cacheReadRatio(usage),
   };
 }
 
 export function analyzeCost(records: ExperimentRecords, generatedAt: string, rule: CostRule = EMPIRICAL_RULE_V1): CostAnalysis {
-  const trials = records.trials.map((t) => trialCost(t, rule));
+  const pricing = new Map(records.models.models.map((m) => [m.modelId, m.pricing ?? null]));
+  const trials = records.trials.map((t) => trialCost(t, rule, (id) => pricing.get(id)));
   const configurations: ConfigurationCost[] = records.plan.configurations.map((configuration) => {
     const mine = records.trials.filter((t) => t.result.configurationId === configuration.configurationId);
     const costs = trials.filter((t) => t.configurationId === configuration.configurationId);
@@ -232,6 +324,10 @@ export function analyzeCost(records: ExperimentRecords, generatedAt: string, rul
       reportedKnownSubtotal: nanoAiuFromBigInt(subtotal),
       eligiblePassed: passed,
       costPerSuccess: total === null || passed === 0 ? null : { quotient: nanoAiuFromBigInt(total / BigInt(passed)), remainder: nanoAiuFromBigInt(total % BigInt(passed)) },
+      estimatedTotal:
+        costs.length > 0 && costs.length === mine.length && costs.every((c) => c.estimated.total !== null)
+          ? nanoAiuFromBigInt(costs.reduce((a, c) => a + nanoAiuToBigInt(c.estimated.total as string), 0n))
+          : null,
     };
   });
   return {

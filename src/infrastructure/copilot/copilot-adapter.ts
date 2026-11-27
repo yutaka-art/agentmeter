@@ -1,6 +1,7 @@
 import { AgentAdapterError } from '../../domain/errors/agent-adapter-error.js';
 import { missing, observed } from '../../domain/common.js';
 import type { ModelInfo } from '../../domain/models/model-snapshot.js';
+import { mapModelDetails } from './model-mapping.js';
 import type { AdapterEvent } from '../../domain/profiling/agent-event.js';
 import type { CallUsage } from '../../domain/profiling/usage.js';
 import type { AdapterCapabilities, AgentAdapter, DiagnosticsReport, StopResult } from '../../ports/agent-adapter/agent-adapter.js';
@@ -142,10 +143,10 @@ export class CopilotAgentAdapter implements AgentAdapter {
     this.#assertInitialized();
     if (this.#models !== null) return this.#models;
     const run = await this.runWorker({ mode: 'live-check', smokeModel: null }, true, 120_000, signal);
-    const live = (run.facts?.live ?? {}) as { auth?: { isAuthenticated?: boolean }; models?: { ids?: unknown[] } };
+    const live = (run.facts?.live ?? {}) as { auth?: { isAuthenticated?: boolean }; models?: { ids?: unknown[]; details?: unknown } };
     if (live.auth?.isAuthenticated !== true) throw new AgentAdapterError('not_initialized', 'Copilot authentication failed');
     const ids = (live.models?.ids ?? []).filter((id): id is string => typeof id === 'string');
-    this.#models = ids.map((modelId) => ({ modelId, displayName: null, vendor: null, provider: null, capabilities: {}, supportedEfforts: null }));
+    this.#models = mapModelDetails(ids, live.models?.details);
     return this.#models;
   }
 

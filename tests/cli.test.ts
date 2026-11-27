@@ -146,7 +146,11 @@ describe('experiment commands (no Docker needed)', () => {
   it('lists mock models and runs a mock smoke', async () => {
     const models = JSON.parse((await invoke(['models', '--adapter', 'mock', '--format', 'json'])).stdout) as { models: { modelId: string; fixedModel: boolean }[] };
     assert.deepEqual(models.models.map((m) => m.modelId), ['mock-model-a', 'mock-model-b']);
-    assert.equal((await invoke(['models', '--adapter', 'mock', '--pricing'])).code, ExitCode.InvalidConfiguration);
+    const pricing = await invoke(['models', '--adapter', 'mock', '--pricing']);
+    assert.equal(pricing.code, 0);
+    assert.match(pricing.stdout, /mock-model-a\s+MockVendor\s+nano_aiu\s+1000\s+490000\s+50000\s+625000\s+5000000\s+1/);
+    assert.match(pricing.stdout, /mock-model-b\s+OtherMockVendor\s+-\s+-/);
+    assert.match(pricing.stdout, /Not converted to money/);
     assert.equal((await invoke(['smoke', '--adapter', 'mock', '--model', 'mock-model-a'])).code, 0);
     assert.equal((await invoke(['smoke', '--adapter', 'mock', '--model', 'auto'])).code, ExitCode.InvalidConfiguration);
     assert.equal((await invoke(['smoke', '--model', 'gpt-6.2-sol'])).code, ExitCode.InvalidConfiguration, 'copilot smoke needs --accept-risk');

@@ -82,9 +82,21 @@
           "required": ["status", "difference"],
           "additionalProperties": false
         },
+        "estimated": {
+          "type": "object",
+          "properties": {
+            "status": { "type": "string", "enum": ["calculated", "incomplete", "unsupported", "invalid"] },
+            "source": { "const": "model-snapshot-token-prices" },
+            "basis": { "type": "string", "enum": ["per_call", "totals", "none"] },
+            "total": { "$ref": "#/$defs/nullableNanoAiu" },
+            "warnings": { "type": "array", "items": { "type": "string", "maxLength": 200 }, "maxItems": 20 }
+          },
+          "required": ["status", "source", "basis", "total", "warnings"],
+          "additionalProperties": false
+        },
         "cacheReadRatio": { "$ref": "#/$defs/ratio" }
       },
-      "required": ["trialId", "configurationId", "reported", "recalculated", "reconciliation", "cacheReadRatio"],
+      "required": ["trialId", "configurationId", "reported", "recalculated", "reconciliation", "estimated", "cacheReadRatio"],
       "additionalProperties": false
     },
     "configurationCost": {
@@ -110,9 +122,10 @@
             },
             { "type": "null" }
           ]
-        }
+        },
+        "estimatedTotal": { "$ref": "#/$defs/nullableNanoAiu" }
       },
-      "required": ["configurationId", "attempted", "withReportedCost", "reportedCoverage", "reportedTotal", "reportedKnownSubtotal", "eligiblePassed", "costPerSuccess"],
+      "required": ["configurationId", "attempted", "withReportedCost", "reportedCoverage", "reportedTotal", "reportedKnownSubtotal", "eligiblePassed", "costPerSuccess", "estimatedTotal"],
       "additionalProperties": false
     }
   }
