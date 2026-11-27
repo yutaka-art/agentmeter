@@ -1,6 +1,6 @@
 # AgentMeter
 
-> **Status: pre-release (v0.2.0, STEP 05-02 Bootstrap). Private. Not published. 一般公開は未承認です。**
+> **Status: pre-release (v0.2.0, STEP 05-16 まで実装済み). Private. Not published. 一般公開は未承認です。**
 > 非公式OSS（GitHub / Microsoft とは無関係）。MITライセンス（Copyright yutaka-art）。
 
 ## 日本語
@@ -8,12 +8,13 @@
 AgentMeter は、GitHub Copilot の複数モデルを同一条件で実測し、コード品質・時間・トークン・キャッシュ・利用コスト・エージェント挙動を比較するためのローカル CLI です。特定モデルの宣伝や総合ランキングではなく、測定条件と観測事実を透明にすることを目的とします。
 
 ### 現在できること（v0.2.0 開発中）
-- `agentmeter benchmarks` / `results` / `analyze --latest` / `report --latest --report-format csv|json`（オフライン）。
-- `agentmeter doctor [--adapter mock|copilot]`：Node・Docker・隔離用イメージ・残存コンテナ・Worker の証明書と SDK 起動を確認。
-- `agentmeter run|compare --benchmark B01 --model <id> --accept-risk`：Copilot を Execution Guard（内部ネットワーク + allowlist proxy、非 root / read-only、workspace 限定の権限、独立 evaluator）の下で実行し、結果を `agentmeter-results/` に保存。PAT は非表示プロンプトでのみ入力。
+- 4 つの課題：B01 バグ修正、B02 機能追加、B03 リファクタリング、B04 テスト作成（mutation 評価）。`agentmeter benchmarks` で一覧。
+- `agentmeter run|compare --benchmark Bxx --model <id> --adapter copilot --accept-risk`：Copilot を Execution Guard（内部ネットワーク + allowlist proxy、非 root / read-only、workspace 限定の権限）の下で動かし、隔離された評価コンテナの隠しテストで合否を判定。結果は `agentmeter-results/` に保存。PAT は非表示プロンプトでのみ入力（[PAT の扱い](docs/security/pat-guide.md)）。
+- `agentmeter report --latest [--shareable]`：1 ファイルのオフライン HTML レポート。最初の画面は平易な「まとめ」（成功率、成功 1 回あたりのコスト、作業時間）、用語集、日本語 / English 切替。
+- `results` / `analyze` / `report --report-format json|csv`（オフライン）、`doctor`、`models`、`smoke`。
 - `--adapter mock` と `--plan-only` で、推論なしに計画・パイプラインを確認可能。
-- `agentmeter report --latest [--shareable]`：1 ファイルのオフライン HTML レポート（7 画面、通信なし）。
-- B02〜B04 は未実装。一般公開は未承認。
+- `npm run scan:secrets`：結果フォルダの秘密情報スキャン。`npm run check:pack`：パッケージ内容とインストールの検査。
+- 実 Copilot での実測は B01（1 モデル）のみ。一般公開は未承認。
 
 ### 開発（Node 22 / 24）
 ```sh
@@ -35,7 +36,7 @@ node dist/cli/index.js --help
 
 AgentMeter is a local CLI that measures and compares GitHub Copilot models under identical conditions (code quality, time, tokens, cache, cost and agent behaviour). It aims to make measurement conditions and observed facts transparent, not to promote a model or publish an overall ranking.
 
-**Current state (v0.2.0):** only `--help` and `--version` work. All designed commands are not implemented yet and exit with code 2. No live AI calls, no credentials, no candidate code execution. The package is `private` and is not published; public release requires the gate in [docs/security/release-checklist.md](docs/security/release-checklist.md).
+**Current state (v0.2.0, pre-release):** four benchmarks (B01 bug fix, B02 feature, B03 refactoring, B04 unit tests with mutation scoring), `run` / `compare` with the Copilot adapter inside the Execution Guard (internal network + allowlist proxy, hardened containers, independent evaluator), offline `results` / `analyze` / `report` (single-file HTML with a plain-language summary), `doctor`, `models`, `smoke`, a mock adapter and `--plan-only`. Live measurement so far: B01 with one model. The package is `private` and is not published; public release requires the gate in [docs/security/release-checklist.md](docs/security/release-checklist.md).
 
 Development requires Node.js 22 or 24: `npm ci && npm run check`.
 
