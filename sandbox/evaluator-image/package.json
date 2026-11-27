@@ -1,0 +1,9 @@
+{
+  "name": "agentmeter-evaluator-image",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Trusted tools inside the AgentMeter evaluator container (no network, no credentials at runtime).",
+  "dependencies": {
+    "typescript": "6.0.3"
+  }
+}

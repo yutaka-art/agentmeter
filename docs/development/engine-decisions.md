@@ -46,3 +46,11 @@ benchmark-engine.md（ADR 036〜047 の範囲）、scenario-design.md（ADR 048�
 
 ## 未実装（05-07 以降）
 - 試行結果の保存（05-07）、集計（05-09）、CLI 接続（05-10）。live B01 の結果は Owner 実行後に evidence として記録する。
+
+## 05-13 B03 Refactoring と評価用イメージ（2026-11-27、Owner 一任のおすすめ案）
+| # | 判断 | 理由 | 状態 |
+|---|---|---|---|
+| E-25 | 評価用イメージ `agentmeter-evaluator:0.2.0-dev`（`sandbox/evaluator-image/`）：固定 digest の node 22 + lockfile で固定した `typescript@6.0.3`（Host の devDependency と同版）を `/opt/agentmeter-evaluator` に配置。実行時は従来どおり network none・秘密なし・非 root・read-only。CLI の evaluator はこのイメージを必須とする（なければ fail closed） | B03 の「TS AST で両経路からの利用確認」には候補側に依存しない信頼されたパーサが必要 | Owner一任（2026-11-27） |
+| E-26 | B03：`listTasks` / `countTasks` の重複 filter を `filterTasks` に集約。公開 2 + hidden 回帰 18（`filterTasks` の動的テストを含む）+ AST 構造 4 = 24 テスト。構造テストは exported `filterTasks` が1つ、両関数がそれを呼ぶ、`filterTasks` 外に `.filter(` がないことを確認 | scenario-design B03 | Owner一任（2026-11-27） |
+
+校正（実 evaluator）：元 FAIL、reference 24/24 PASS、partial（count が重複のまま）FAIL、挙動変更（search の大文字小文字区別）FAIL。

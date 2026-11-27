@@ -1,6 +1,7 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { DockerCliRunner } from '../src/infrastructure/sandbox/command-runner.js';
 import { DockerExecutionGuard } from '../src/infrastructure/sandbox/docker-execution-guard.js';
@@ -92,5 +93,42 @@ describe('B02 (draft) calibration (real evaluator, opt-in)', { skip: ENABLED ? f
       { path: 'src/types.ts', content: await file('reference-types.ts') },
     ]);
     assert.equal(outcome.status, 'failed', outcome.reason ?? '');
+  });
+});
+
+describe('B03 calibration (real evaluator image with TypeScript, opt-in)', { skip: ENABLED ? false : 'set AGENTMETER_DOCKER_TESTS=1 to run' }, () => {
+  let b03: LoadedScenario;
+  let evaluatorImage = '';
+  const file = (name: string) => readFile(resolve(REPO_ROOT, 'benchmarks', 'B03', 'calibration', name));
+  const evaluateB03 = (content: Buffer) =>
+    runEvaluation(guard, sources, { image: evaluatorImage, candidate: [{ path: 'src/task-service.ts', content }], tests: b03.evaluationTests, expectedTests: b03.expectedTests, deadlineMs: b03.evaluationTimeoutSeconds * 1000 }, new AbortController().signal);
+
+  before(async () => {
+    sources = await loadHarnessSources(resolve(REPO_ROOT, 'sandbox'));
+    b03 = await loadScenario(resolve(REPO_ROOT, 'benchmarks'), 'B03');
+    const inspect = spawnSync('docker', ['image', 'inspect', 'agentmeter-evaluator:0.2.0-dev', '--format', '{{.Id}}'], { encoding: 'utf8' });
+    assert.equal(inspect.status, 0, 'build the evaluator image first: npm run build:evaluator');
+    evaluatorImage = inspect.stdout.trim();
+  });
+
+  it('original fixture fails (duplication remains)', async () => {
+    const original = b03.fixture.find((f) => f.path === 'src/task-service.ts');
+    assert.ok(original);
+    const outcome = await evaluateB03(original.content);
+    assert.equal(outcome.status, 'failed', outcome.reason ?? '');
+    assert.equal(outcome.total, 24);
+  });
+
+  it('reference refactor passes all 24 tests', async () => {
+    const outcome = await evaluateB03(await file('reference.ts'));
+    assert.deepEqual([outcome.status, outcome.passed, outcome.total], ['passed', 24, 24], outcome.reason ?? '');
+  });
+
+  it('partial refactor (count still duplicated) fails', async () => {
+    assert.equal((await evaluateB03(await file('partial.ts'))).status, 'failed');
+  });
+
+  it('structurally correct but behaviour-changing refactor fails', async () => {
+    assert.equal((await evaluateB03(await file('behaviour-change.ts'))).status, 'failed');
   });
 });

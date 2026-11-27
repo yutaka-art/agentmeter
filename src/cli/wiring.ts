@@ -16,6 +16,8 @@ import { InfrastructureError, UsageError } from './context.js';
 /** Digest-pinned base image (STEP 05-01) used for the evaluator and the egress proxy. */
 export const NODE_IMAGE = 'node@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb';
 export const AGENT_WORKER_TAG = 'agentmeter-agent-worker:0.2.0-dev';
+/** Evaluator image: pinned node + locked TypeScript for structural checks (npm run build:evaluator). */
+export const EVALUATOR_TAG = 'agentmeter-evaluator:0.2.0-dev';
 export const DEFAULT_RESULTS_DIR = 'agentmeter-results';
 
 export async function openRepository(ctx: CliContext, resultsDir: string | undefined): Promise<FileResultRepository> {
@@ -39,8 +41,9 @@ export function createGuard(): DockerExecutionGuard {
 
 export async function createEvaluator(ctx: CliContext, guard: DockerExecutionGuard): Promise<ContainerEvaluator> {
   if (!dockerAvailable()) throw new InfrastructureError('Docker is not available; the independent evaluator requires Docker (fail closed).');
-  if (localImageId(NODE_IMAGE) === null) throw new InfrastructureError(`evaluator image ${NODE_IMAGE} is not present locally (images are never pulled automatically)`);
-  return new ContainerEvaluator(guard, await loadHarnessSources(ctx.paths.sandbox), NODE_IMAGE);
+  const image = localImageId(EVALUATOR_TAG);
+  if (image === null) throw new InfrastructureError(`evaluator image ${EVALUATOR_TAG} not found. Build it with: npm run build:evaluator (images are never pulled automatically)`);
+  return new ContainerEvaluator(guard, await loadHarnessSources(ctx.paths.sandbox), image);
 }
 
 export function createMockAdapter(): MockAgentAdapter {

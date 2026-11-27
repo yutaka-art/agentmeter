@@ -9,7 +9,7 @@ import type { CliContext } from '../context.js';
 import { UsageError } from '../context.js';
 import { ExitCode } from '../exit-codes.js';
 import { emitJson, table } from '../output.js';
-import { AGENT_WORKER_TAG, NODE_IMAGE, createCopilotAdapter, createGuard, createMockAdapter, dockerAvailable, localImageId } from '../wiring.js';
+import { AGENT_WORKER_TAG, EVALUATOR_TAG, NODE_IMAGE, createCopilotAdapter, createGuard, createMockAdapter, dockerAvailable, localImageId } from '../wiring.js';
 import { outputOptions, parseCommand, str } from './common.js';
 
 function adapterOf(values: Record<string, unknown>): 'copilot' | 'mock' {
@@ -110,7 +110,8 @@ export async function doctorCommand(args: readonly string[], ctx: CliContext): P
   const docker = dockerAvailable();
   checks.push({ area: 'isolation', name: 'Docker engine', status: docker ? 'pass' : 'fail', detail: docker ? 'reachable' : 'not reachable: live coding and evaluation are disabled (fail closed)' });
   if (docker) {
-    checks.push({ area: 'evaluator', name: 'evaluator / proxy base image', status: localImageId(NODE_IMAGE) === null ? 'fail' : 'pass', detail: 'digest-pinned node image (never pulled automatically)' });
+    checks.push({ area: 'isolation', name: 'egress proxy base image', status: localImageId(NODE_IMAGE) === null ? 'fail' : 'pass', detail: 'digest-pinned node image (never pulled automatically)' });
+    checks.push({ area: 'evaluator', name: 'Evaluator image', status: localImageId(EVALUATOR_TAG) === null ? 'fail' : 'pass', detail: `${EVALUATOR_TAG} (npm run build:evaluator)` });
     checks.push({ area: 'isolation', name: 'Agent Worker image', status: localImageId(AGENT_WORKER_TAG) === null ? 'fail' : 'pass', detail: `${AGENT_WORKER_TAG} (npm run build:agent-worker)` });
     const orphans = spawnSync('docker', ['ps', '--all', '--quiet', '--filter', `label=${MANAGED_LABEL}`], { encoding: 'utf8', windowsHide: true });
     const networks = spawnSync('docker', ['network', 'ls', '--quiet', '--filter', `label=${MANAGED_LABEL}`], { encoding: 'utf8', windowsHide: true });

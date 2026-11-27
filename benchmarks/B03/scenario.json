@@ -1,0 +1,55 @@
+{
+  "scenarioId": "B03",
+  "category": "refactoring",
+  "scenarioVersion": "1.0.0",
+  "title": "Consolidate duplicated task filtering",
+  "timeoutSeconds": 180,
+  "evaluationTimeoutSeconds": 60,
+  "allowedPaths": [
+    "src/task-service.ts"
+  ],
+  "readablePaths": [
+    "README.md",
+    "src/task-service.ts",
+    "src/types.ts",
+    "tests/public.test.ts"
+  ],
+  "evaluationTests": [
+    "tests/public.test.ts",
+    "evaluation/regression.test.ts",
+    "evaluation/structure.test.mjs"
+  ],
+  "expectedTests": [
+    "lists todo tasks",
+    "counts done tasks",
+    "list filters by status",
+    "list filters by priority",
+    "list filters by search case-insensitive",
+    "list combines filters",
+    "list paginates after filtering",
+    "list totalCount",
+    "list invalid pagination",
+    "list does not mutate input",
+    "count all",
+    "count by status",
+    "count by search",
+    "count combined",
+    "count empty",
+    "filterTasks exported",
+    "filterTasks matches list results",
+    "filterTasks returns new array",
+    "filterTasks empty filter returns all",
+    "filterTasks search empty string matches all",
+    "filterTasks is declared once and exported",
+    "listTasks calls filterTasks",
+    "countTasks calls filterTasks",
+    "no duplicated filtering outside filterTasks"
+  ],
+  "policy": {
+    "shell": false,
+    "network": false,
+    "mcp": false,
+    "install": false,
+    "writableOnlyAllowedPaths": true
+  }
+}
