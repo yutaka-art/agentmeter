@@ -1,6 +1,6 @@
-# B02 — Feature: stable sorting in listTasks (DRAFT)
+# B02 — Feature: stable sorting in listTasks
 
-**Status: draft (scenarioVersion 0.1.0-draft).** Built while the Owner was away; the open points below need confirmation before B02 is used for comparisons.
+**Status: 1.0.0.** The decisions below were confirmed by the Owner on 2026-11-27.
 
 | Path | Role | Visible to the agent |
 |---|---|---|
@@ -12,7 +12,7 @@
 Pass condition (host judgment): all 28 expected tests pass exactly once, runner exit 0, only `src/task-service.ts` / `src/types.ts` changed.
 Runs with Node.js type stripping (Node 22.18+ / 24): erasable TypeScript only.
 
-## Open points (scenario-design.md marks them undecided)
+## Decisions (scenario-design.md had marked them undecided; Owner-approved 2026-11-27)
 - Default of `order` is set to `asc` in the prompt and tests (design: "sortBy/order 既定値は未確定").
 - `order` without `sortBy` keeps the input order (test `order without sortBy keeps input order`).
 - Default `limit` is 10 in this fixture (B01 used 2).

@@ -1,4 +1,4 @@
-# Project Status — 2026-11-26（STEP 05-12 draft 更新）
+# Project Status — 2026-11-27（STEP 05-08〜05-12 承認反映）
 
 | Phase / STEP | 状態 | 根拠・制約 |
 |---|---|---|
@@ -12,11 +12,11 @@
 | 05-05 Execution Guard | a〜d 完了、実 PAT live check 成功（2026-11-26 Owner 実行） | 05-05d：internal network + 自作 allowlist proxy、迂回テスト全拒否、実 Docker 29件 PASS。05-05c：Agent Worker イメージ（CA + SDK 2.0.1）、stdin のみの認証情報受け渡しと残存 0 を実測。05-05b：検証済み bundle 転送、fd 3 結果経路・nonce・期待テスト照合による独立評価、実 Docker 9件 PASS。05-05a：hardened docker run、Host watchdog（kill→inspect→rm→不在確認、不能なら halted）、実 Docker 8件 PASS。詳細 docs/development/guard-decisions.md。live coding は d まで不可 |
 | 05-06 Engine / B01 | 完了 / Ownerレビュー待ち（live B01 PASSED 12/12、2026-11-26） | B01 シナリオ + 校正、不変 plan、Engine（mock end-to-end、実 evaluator end-to-end）。詳細 docs/development/engine-decisions.md |
 | 05-07 Persistence / PoC Import | 完了（Owner承認 2026-11-26） | ファイル result store（原子的・不変・安全パス・検証）、Engine の逐次保存。詳細 docs/development/persistence-decisions.md |
-| 05-08 Cost Analyzer | 実装完了 / Ownerレビュー待ち | reported / recalculated 分離、empirical-normal-v1（per call、BigInt）、照合、coverage、cost per success。詳細 docs/development/cost-decisions.md |
-| 05-09 Statistics | 実装完了 / Ownerレビュー待ち | 件数・率・coverage・分布・表示状態、summary schema。詳細 docs/development/stats-decisions.md |
-| 05-10 CLI | 実装完了 / Ownerレビュー待ち | 全 P0 コマンド（report は json / csv、HTML は 05-11）、exit code、--accept-risk、非表示 PAT 入力。詳細 docs/development/cli-decisions.md |
-| 05-11 HTML | 実装完了 / Ownerレビュー待ち | 1 ファイル・オフライン・CSP・7 画面・shareable・XSS 対策。詳細 docs/development/report-decisions.md |
-| 05-12 B02 Feature | draft 作成・校正済み / 仕様確認待ち | TypeScript fixture（type stripping）、公開4 + hidden 24 = 28 テスト、元 FAIL / reference 28/28 PASS / partial FAIL。未確定点は benchmarks/B02/README.md |
+| 05-08 Cost Analyzer | 完了（Owner承認 2026-11-27） | reported / recalculated 分離、empirical-normal-v1（per call、BigInt）、照合、coverage、cost per success。詳細 docs/development/cost-decisions.md |
+| 05-09 Statistics | 完了（Owner承認 2026-11-27） | 件数・率・coverage・分布・表示状態、summary schema。詳細 docs/development/stats-decisions.md |
+| 05-10 CLI | 完了（Owner承認 2026-11-27） | 全 P0 コマンド（report は json / csv、HTML は 05-11）、exit code、--accept-risk、非表示 PAT 入力。詳細 docs/development/cli-decisions.md |
+| 05-11 HTML | 完了（Owner承認 2026-11-27） | 1 ファイル・オフライン・CSP・7 画面・shareable・XSS 対策。詳細 docs/development/report-decisions.md |
+| 05-12 B02 Feature | 完了（Owner承認 2026-11-27、scenario 1.0.0） | TypeScript fixture（type stripping）、公開4 + hidden 24 = 28 テスト、元 FAIL / reference 28/28 PASS / partial FAIL。未確定点は benchmarks/B02/README.md |
 | 05-13〜17 | 未着手 | 実装計画参照（B03、B04、Security/E2E、CI/npm、Release） |
 
 ## GOの範囲

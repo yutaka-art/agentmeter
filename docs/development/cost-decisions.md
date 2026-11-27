@@ -5,7 +5,7 @@ cost-analyzer.md（ADR 068〜078 の範囲）に基づく。実装は `src/domai
 | # | 判断 | 理由 | 状態 |
 |---|---|---|---|
 | C-1 | reported（SDK 値）・recalculated（規則による再計算）を別フィールドで保持し、reported は変更しない。estimated は P1（未実装） | 3 区分の分離 | 提案 |
-| C-2 | 規則 `empirical-normal-v1`：`(uncachedInput×200 + cacheRead×10 + cacheWrite×250 + output×1000)×1000`、applicability `empirical`、validatedModels は一致を確認できた `gpt-6.2-sol` のみ。それ以外のモデルは `unsupported`（計算しない） | PoC 10 試行と 2026-11-26 live 5 件（smoke + B01 4 件、per call）で完全一致。一般の公式料金式とは断定しない | 提案・要確認 |
+| C-2 | 規則 `empirical-normal-v1`：`(uncachedInput×200 + cacheRead×10 + cacheWrite×250 + output×1000)×1000`、applicability `empirical`、validatedModels は一致を確認できた `gpt-6.2-sol` のみ。それ以外のモデルは `unsupported`（計算しない） | PoC 10 試行と 2026-11-26 live 5 件（smoke + B01 4 件、per call）で完全一致。一般の公式料金式とは断定しない | Owner承認済み（2026-11-27） |
 | C-3 | uncachedInput は `inputIncludesCache=true` なら input − cacheRead − cacheWrite、`false` なら input、`unknown` なら計算しない（incomplete）。負になれば invalid | 意味が不明な値で計算しない | 提案 |
 | C-4 | reasoning は別に加算しない（output に含まれる前提。live で output そのままで一致） | 二重加算禁止 | 提案 |
 | C-5 | per-call の tokens が揃っていれば per call、なければ totals で計算し `aggregate_only` 警告。規則は線形なので料金区分が同じなら結果は同じ | 「適用は per-call の料金区分」。PoC 取り込みは totals のみ | 提案 |

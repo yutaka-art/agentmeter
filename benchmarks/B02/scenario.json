@@ -1,7 +1,7 @@
 {
   "scenarioId": "B02",
   "category": "feature",
-  "scenarioVersion": "0.1.0-draft",
+  "scenarioVersion": "1.0.0",
   "title": "Add stable sorting to listTasks",
   "timeoutSeconds": 180,
   "evaluationTimeoutSeconds": 60,

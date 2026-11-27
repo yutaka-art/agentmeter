@@ -74,7 +74,7 @@ describe('offline commands', () => {
     const json = JSON.parse((await invoke(['benchmarks', '--format', 'json', '--category', 'bug-fix'])).stdout) as { benchmarks: { scenarioId: string; expectedTests: number }[] };
     assert.deepEqual(json.benchmarks.map((b) => [b.scenarioId, b.expectedTests]), [['B01', 12]]);
     const feature = JSON.parse((await invoke(['benchmarks', '--format', 'json', '--category', 'feature'])).stdout) as { benchmarks: { scenarioId: string; scenarioVersion: string; expectedTests: number }[] };
-    assert.deepEqual(feature.benchmarks.map((x) => [x.scenarioId, x.scenarioVersion, x.expectedTests]), [['B02', '0.1.0-draft', 28]]);
+    assert.deepEqual(feature.benchmarks.map((x) => [x.scenarioId, x.scenarioVersion, x.expectedTests]), [['B02', '1.0.0', 28]]);
     assert.deepEqual(JSON.parse((await invoke(['benchmarks', '--format', 'json', '--category', 'refactoring'])).stdout), { benchmarks: [] });
   });
 
