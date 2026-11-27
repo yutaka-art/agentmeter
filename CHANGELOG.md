@@ -5,6 +5,9 @@ versions follow [Semantic Versioning](https://semver.org/). AgentMeter is pre-re
 
 ## [Unreleased] — 0.2.0
 
+The npm package ships `dist`, `benchmarks`, `schemas`, `sandbox`, `templates`, README, LICENSE and
+THIRD_PARTY_NOTICES (the design's pack allowlist); this changelog and SECURITY.md live in the repository.
+
 ### Added
 - CLI: `doctor`, `models` (with `--pricing`), `benchmarks`, `smoke`, `run`, `compare`, `results`, `analyze`,
   `report` (HTML / JSON / CSV), documented exit codes, `--accept-risk` for every live run, hidden PAT prompt only.

@@ -28,7 +28,7 @@ const run = (args, cwd) => {
   return r.stdout;
 };
 
-const ALLOWED = [/^package\.json$/, /^README\.md$/, /^LICENSE$/, /^CHANGELOG\.md$/, /^SECURITY\.md$/, /^THIRD_PARTY_NOTICES\.md$/, /^dist\//, /^benchmarks\/B\d\d\//, /^schemas\//, /^sandbox\//, /^templates\//];
+const ALLOWED = [/^package\.json$/, /^README\.md$/, /^LICENSE$/, /^THIRD_PARTY_NOTICES\.md$/, /^dist\//, /^benchmarks\/B\d\d\//, /^schemas\//, /^sandbox\//, /^templates\//];
 const DENIED = [
   /(^|\/)agentmeter-results\//, /(^|\/)results\//, /(^|\/)reference\//, /\.zip$/i, /\.tgz$/i,
   /(^|\/)\.env/, /\.pem$/i, /\.key$/i, /(^|\/)\.copilot\//, /(^|\/)\.npmrc/, /(^|\/)node_modules\//,
