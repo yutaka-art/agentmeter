@@ -1,4 +1,4 @@
-# Project Status — 2026-11-27（STEP 05-13 更新）
+# Project Status — 2026-11-27（STEP 05-14 更新）
 
 | Phase / STEP | 状態 | 根拠・制約 |
 |---|---|---|
@@ -18,7 +18,8 @@
 | 05-11 HTML | 完了（Owner承認 2026-11-27） | 1 ファイル・オフライン・CSP・7 画面・shareable・XSS 対策。詳細 docs/development/report-decisions.md |
 | 05-12 B02 Feature | 完了（Owner承認 2026-11-27、scenario 1.0.0） | TypeScript fixture（type stripping）、公開4 + hidden 24 = 28 テスト、元 FAIL / reference 28/28 PASS / partial FAIL。未確定点は benchmarks/B02/README.md |
 | 05-13 B03 Refactor | 実装・校正完了 / Ownerレビュー待ち | 評価用イメージ（TypeScript 6.0.3）、24 テスト（AST 構造確認を含む）、校正 4 件 |
-| 05-14〜17 | 未着手 | 実装計画参照（B04、Security/E2E、CI/npm、Release） |
+| 05-14 B04 Unit Test | 実装・校正完了 / Ownerレビュー待ち | mutation 評価（静的ポリシー、baseline、等価実装 2、mutant 10、critical 4）、校正 7 件。詳細 benchmarks/B04/README.md、engine-decisions E-27〜E-31 |
+| 05-15〜17 | 未着手 | 実装計画参照（Security/E2E、CI/npm、Release） |
 
 ## GOの範囲
 技術成立性：Docker Linux amd64、SDK起動、明示PATによる認証、30モデル取得、1回の固定モデル推論、独立評価の基本例、cgroup制限、強制停止。実際に本体が実装済みという意味ではない。Agent Workerの外部通信がbridgeだったため、allowlistは未検証。Evaluatorは単純な候補2件であり悪意ある出力偽装対策は未検証。

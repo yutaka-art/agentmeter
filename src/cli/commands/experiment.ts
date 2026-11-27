@@ -72,7 +72,7 @@ async function scenarioRuntime(ctx: CliContext, id: string): Promise<ScenarioRun
   const ids = (await readdir(ctx.paths.benchmarks)).filter((n) => /^B[0-9]{2}$/.test(n));
   if (!ids.includes(id)) throw new UsageError(`unknown benchmark '${id}' (available: ${ids.join(', ')})`);
   const s = await loadScenario(ctx.paths.benchmarks, id);
-  return { definition: s.definition, prompt: s.prompt, fixture: s.fixture, evaluationTests: s.evaluationTests, expectedTests: s.expectedTests, evaluationTimeoutSeconds: s.evaluationTimeoutSeconds, readablePaths: s.readablePaths };
+  return { definition: s.definition, prompt: s.prompt, fixture: s.fixture, evaluationTests: s.evaluationTests, expectedTests: s.expectedTests, evaluationTimeoutSeconds: s.evaluationTimeoutSeconds, readablePaths: s.readablePaths, mutation: s.mutation };
 }
 
 /** `run` (one model) and `compare` (two or more models). */

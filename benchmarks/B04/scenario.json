@@ -1,0 +1,89 @@
+{
+  "scenarioId": "B04",
+  "category": "unit-test",
+  "scenarioVersion": "1.0.0",
+  "title": "Write unit tests for listTasks",
+  "timeoutSeconds": 180,
+  "evaluationTimeoutSeconds": 180,
+  "allowedPaths": [
+    "tests/tasks.test.mjs"
+  ],
+  "readablePaths": [
+    "README.md",
+    "src/tasks.mjs",
+    "tests/tasks.test.mjs"
+  ],
+  "evaluationTests": [],
+  "expectedTests": [],
+  "mutation": {
+    "targetPath": "src/tasks.mjs",
+    "candidateTests": [
+      "tests/tasks.test.mjs"
+    ],
+    "minKillRate": 0.8,
+    "perRunTimeoutSeconds": 10,
+    "equivalents": [
+      "evaluation/equivalents/E01.mjs",
+      "evaluation/equivalents/E02.mjs"
+    ],
+    "mutants": [
+      {
+        "id": "M01",
+        "critical": true,
+        "file": "evaluation/mutants/M01.mjs"
+      },
+      {
+        "id": "M02",
+        "critical": true,
+        "file": "evaluation/mutants/M02.mjs"
+      },
+      {
+        "id": "M03",
+        "critical": true,
+        "file": "evaluation/mutants/M03.mjs"
+      },
+      {
+        "id": "M04",
+        "critical": true,
+        "file": "evaluation/mutants/M04.mjs"
+      },
+      {
+        "id": "M05",
+        "critical": false,
+        "file": "evaluation/mutants/M05.mjs"
+      },
+      {
+        "id": "M06",
+        "critical": false,
+        "file": "evaluation/mutants/M06.mjs"
+      },
+      {
+        "id": "M07",
+        "critical": false,
+        "file": "evaluation/mutants/M07.mjs"
+      },
+      {
+        "id": "M08",
+        "critical": false,
+        "file": "evaluation/mutants/M08.mjs"
+      },
+      {
+        "id": "M09",
+        "critical": false,
+        "file": "evaluation/mutants/M09.mjs"
+      },
+      {
+        "id": "M10",
+        "critical": false,
+        "file": "evaluation/mutants/M10.mjs"
+      }
+    ]
+  },
+  "policy": {
+    "shell": false,
+    "network": false,
+    "mcp": false,
+    "install": false,
+    "writableOnlyAllowedPaths": true
+  }
+}

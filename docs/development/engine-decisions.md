@@ -54,3 +54,15 @@ benchmark-engine.md（ADR 036〜047 の範囲）、scenario-design.md（ADR 048�
 | E-26 | B03：`listTasks` / `countTasks` の重複 filter を `filterTasks` に集約。公開 2 + hidden 回帰 18（`filterTasks` の動的テストを含む）+ AST 構造 4 = 24 テスト。構造テストは exported `filterTasks` が1つ、両関数がそれを呼ぶ、`filterTasks` 外に `.filter(` がないことを確認 | scenario-design B03 | Owner一任（2026-11-27） |
 
 校正（実 evaluator）：元 FAIL、reference 24/24 PASS、partial（count が重複のまま）FAIL、挙動変更（search の大文字小文字区別）FAIL。
+
+## 05-14 B04 Unit Test と mutation 評価（2026-11-27、Owner 一任のおすすめ案）
+| # | 判断 | 理由 | 状態 |
+|---|---|---|---|
+| E-27 | mutation 評価は専用 harness（`sandbox/evaluator/mutation-harness.cjs`、protocol `agentmeter.evaluator-mutation/1`）を評価用イメージ内で実行。原本と mutant / 等価実装は scenario（Host の信頼されたコピー）から渡し、候補からは allowedPaths のテストファイルだけを受け取る。mutant は id なし・位置のみで渡す | 原本の差し替えや mutant の識別を候補側に許さない | Owner一任（2026-11-27） |
+| E-28 | 候補テストの静的ポリシー（evaluator イメージの TS パーサ）：import は node:test / node:assert / node:assert/strict / 対象モジュールのみ。process・globalThis・eval・Function・require・import.meta・動的 import・計算プロパティ・ソース参照系プロパティを禁止。違反は failed | fs / process 経由の mutant 判別や結果偽装を事前に遮断 | Owner一任（2026-11-27） |
+| E-29 | 等価実装 2 件（E01 / E02）でも baseline と同じ結果を要求。ソース文字列の照合（`String(fn)` 等、静的に塞ぎきれない）で全 mutant を kill する手口を不合格にする | 静的検査の抜けを動的に補う | Owner一任（2026-11-27） |
+| E-30 | 判定（Host）：baseline 全 pass・skip 0・1件以上 → 等価実装も同結果 → kill 率 ≥ minKillRate（0.8）かつ critical（M01〜M04）全 kill。kill は「完走・失敗テスト1件以上・exit≠0」のみで、timeout / 不正出力は kill にしない。verdict は passed=kill 数、failed=生存数、total=mutant 数 | scenario-design B04 | Owner一任（2026-11-27） |
+| E-31 | 実行単位ごとに 10 秒の timeout（プロセスグループごと kill）。baseline 失敗・等価実装拒否で打ち切り。loader は `(1+等価数+mutant数)×per-run+30s ≤ evaluationTimeoutSeconds` を検査（B04 は 180 秒） | 無限ループするテストでも評価全体が期限内に終わる | Owner一任（2026-11-27） |
+
+校正（実評価用イメージ）：stub（テストなし）FAIL、strong 10/10 PASS、weak FAIL、node:fs 偽装 FAIL（静的）、ソース照合 FAIL（等価実装拒否）、無限ループ FAIL（per-run timeout）、skip FAIL。mock adapter で CLI `run --benchmark B04` が end-to-end に動作（mock は FAILED）。
+残課題：mutant がリポジトリ内にあるため公開後は学習混入を排除できない（scenario-design の既知事項）。候補テストの runner 出力偽装は、mutant を kill するには原本・等価実装との挙動差の観測が必要なため合格には寄与しない。

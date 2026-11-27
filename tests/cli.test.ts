@@ -75,7 +75,9 @@ describe('offline commands', () => {
     assert.deepEqual(json.benchmarks.map((b) => [b.scenarioId, b.expectedTests]), [['B01', 12]]);
     const feature = JSON.parse((await invoke(['benchmarks', '--format', 'json', '--category', 'feature'])).stdout) as { benchmarks: { scenarioId: string; scenarioVersion: string; expectedTests: number }[] };
     assert.deepEqual(feature.benchmarks.map((x) => [x.scenarioId, x.scenarioVersion, x.expectedTests]), [['B02', '1.0.0', 28]]);
-    assert.deepEqual(JSON.parse((await invoke(['benchmarks', '--format', 'json', '--category', 'unit-test'])).stdout), { benchmarks: [] });
+    const unit = JSON.parse((await invoke(['benchmarks', '--format', 'json', '--category', 'unit-test'])).stdout) as { benchmarks: { scenarioId: string; mutants: number | null }[] };
+    assert.deepEqual(unit.benchmarks.map((x) => [x.scenarioId, x.mutants]), [['B04', 10]]);
+    assert.match(text.stdout, /B04\s+unit-test.*10 mutants/);
   });
 
   it('lists, analyzes and reports stored experiments', async () => {

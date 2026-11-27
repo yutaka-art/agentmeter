@@ -14,7 +14,7 @@ import { EventRecorder } from '../../domain/profiling/agent-event.js';
 import type { UsageRecord } from '../../domain/profiling/usage.js';
 import type { AgentAdapter } from '../../ports/agent-adapter/agent-adapter.js';
 import type { Clock } from '../../ports/clock/clock.js';
-import type { IndependentEvaluator } from '../../ports/evaluator/evaluator.js';
+import type { IndependentEvaluator, MutationConfig } from '../../ports/evaluator/evaluator.js';
 import type { ExecutionOutcome, UsageSnapshot } from '../../ports/session/agent-session.js';
 import type { CandidateTransfer, WorkspaceFile, WorkspaceProvider } from '../../ports/workspace/workspace.js';
 import type { ResultRepository } from '../../ports/result-repository/result-repository.js';
@@ -38,6 +38,8 @@ export interface ScenarioRuntime {
   readonly evaluationTimeoutSeconds: number;
   /** Files the agent may read (in addition to allowed paths). */
   readonly readablePaths: readonly string[];
+  /** Mutation-testing configuration (B04); trusted, never shown to the agent. */
+  readonly mutation?: MutationConfig | undefined;
 }
 
 export interface EngineDependencies {
@@ -336,7 +338,7 @@ async function runTrial(deps: EngineDependencies, input: RunExperimentInput, pla
     artifactRefs = inspection.candidateDigests.map((d) => ({ path: `artifacts/${d.path}`, sha256: d.sha256, sizeBytes: d.sizeBytes }));
     const endEvaluation = span();
     const verdict = await deps.evaluator.evaluate(
-      { scenarioId: scenario.definition.scenarioId, candidate: inspection.candidate, trustedTests: scenario.evaluationTests, expectedTests: scenario.expectedTests, deadlineMs: scenario.evaluationTimeoutSeconds * 1000 },
+      { scenarioId: scenario.definition.scenarioId, candidate: inspection.candidate, trustedTests: scenario.evaluationTests, expectedTests: scenario.expectedTests, deadlineMs: scenario.evaluationTimeoutSeconds * 1000, mutation: scenario.mutation },
       signal,
     );
     durations.evaluation = endEvaluation();

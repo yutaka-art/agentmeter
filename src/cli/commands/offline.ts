@@ -26,10 +26,10 @@ export async function benchmarksCommand(args: readonly string[], ctx: CliContext
     if (str(values, 'id') !== undefined && str(values, 'id') !== id) continue;
     const s = await loadScenario(ctx.paths.benchmarks, id);
     if (str(values, 'category') !== undefined && s.definition.category !== str(values, 'category')) continue;
-    scenarios.push({ ...s.definition, title: s.title, expectedTests: s.expectedTests.length, evaluationTimeoutSeconds: s.evaluationTimeoutSeconds });
+    scenarios.push({ ...s.definition, title: s.title, expectedTests: s.expectedTests.length, mutants: s.mutation?.mutants.length ?? null, evaluationTimeoutSeconds: s.evaluationTimeoutSeconds });
   }
   if (out.format === 'json') emitJson(ctx.io, { benchmarks: scenarios });
-  else ctx.io.stdout(table(['ID', 'CATEGORY', 'TITLE', 'TESTS', 'TIMEOUT'], scenarios.map((s) => [s.scenarioId, s.category, s.title, String(s.expectedTests), `${s.timeoutSeconds}s`])));
+  else ctx.io.stdout(table(['ID', 'CATEGORY', 'TITLE', 'TESTS', 'TIMEOUT'], scenarios.map((s) => [s.scenarioId, s.category, s.title, s.mutants === null ? String(s.expectedTests) : `${s.mutants} mutants`, `${s.timeoutSeconds}s`])));
   return ExitCode.Success;
 }
 

@@ -18,15 +18,18 @@ export const EVALUATOR_BOOTSTRAP = [
 export interface HarnessSources {
   readonly harness: string;
   readonly reporter: string;
+  /** Mutation-testing harness (B04). */
+  readonly mutationHarness: string;
 }
 
 /** Loads the trusted harness from the repository/package `sandbox/evaluator` directory. */
 export async function loadHarnessSources(sandboxDir: string): Promise<HarnessSources> {
-  const [harness, reporter] = await Promise.all([
+  const [harness, reporter, mutationHarness] = await Promise.all([
     readFile(join(sandboxDir, 'evaluator', 'harness.cjs'), 'utf8'),
     readFile(join(sandboxDir, 'evaluator', 'reporter.cjs'), 'utf8'),
+    readFile(join(sandboxDir, 'evaluator', 'mutation-harness.cjs'), 'utf8'),
   ]);
-  return { harness, reporter };
+  return { harness, reporter, mutationHarness };
 }
 
 export interface EvaluationRequest {

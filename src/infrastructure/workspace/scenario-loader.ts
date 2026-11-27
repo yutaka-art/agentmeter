@@ -34,6 +34,18 @@ export interface LoadedScenario {
   readonly readablePaths: readonly string[];
   readonly evaluationTimeoutSeconds: number;
   readonly policy: ScenarioPolicy;
+  /** Present for mutation-testing scenarios (B04). */
+  readonly mutation?: LoadedMutation;
+}
+
+export interface LoadedMutation {
+  readonly targetPath: string;
+  readonly original: Buffer;
+  readonly candidateTests: readonly string[];
+  readonly mutants: readonly { readonly id: string; readonly critical: boolean; readonly content: Buffer }[];
+  readonly equivalents: readonly Buffer[];
+  readonly minKillRate: number;
+  readonly perRunTimeoutMs: number;
 }
 
 export class ScenarioError extends Error {
@@ -78,7 +90,9 @@ export async function loadScenario(benchmarksDir: string, scenarioId: string): P
   if (!/^B[0-9]{2}$/.test(scenarioId)) throw new ScenarioError('invalid scenario id');
   const dir = join(benchmarksDir, scenarioId);
   const raw = JSON.parse(await readFile(join(dir, 'scenario.json'), 'utf8')) as Record<string, unknown>;
-  if (JSON.stringify(Object.keys(raw).sort()) !== JSON.stringify(SCENARIO_KEYS)) throw new ScenarioError('scenario.json has unexpected or missing keys');
+  const keys = Object.keys(raw).filter((k) => k !== 'mutation').sort();
+  if (JSON.stringify(keys) !== JSON.stringify(SCENARIO_KEYS)) throw new ScenarioError('scenario.json has unexpected or missing keys');
+  const isMutation = raw.mutation !== undefined;
   if (raw.scenarioId !== scenarioId) throw new ScenarioError('scenarioId does not match its directory');
   if (!SCENARIO_CATEGORIES.includes(raw.category as ScenarioCategory)) throw new ScenarioError('unknown category');
   if (typeof raw.scenarioVersion !== 'string' || typeof raw.title !== 'string') throw new ScenarioError('scenarioVersion and title must be strings');
@@ -98,7 +112,10 @@ export async function loadScenario(benchmarksDir: string, scenarioId: string): P
   if (policy.shell !== false || policy.network !== false || policy.mcp !== false || policy.install !== false || policy.writableOnlyAllowedPaths !== true) {
     throw new ScenarioError('policy must deny shell, network, MCP and installs and restrict writes (P0)');
   }
-  if (allowedPaths.length === 0 || expectedTests.length === 0 || testPaths.length === 0) throw new ScenarioError('allowedPaths, evaluationTests and expectedTests must not be empty');
+  if (allowedPaths.length === 0) throw new ScenarioError('allowedPaths must not be empty');
+  if (isMutation ? expectedTests.length > 0 || testPaths.length > 0 : expectedTests.length === 0 || testPaths.length === 0) {
+    throw new ScenarioError(isMutation ? 'mutation scenarios take no evaluationTests / expectedTests' : 'evaluationTests and expectedTests must not be empty');
+  }
 
   const prompt = await readFile(join(dir, 'prompt.md'));
   const fixture = await readTreeSafely(join(dir, 'fixture'));
@@ -115,6 +132,45 @@ export async function loadScenario(benchmarksDir: string, scenarioId: string): P
     return file;
   });
 
+  let mutation: LoadedMutation | undefined;
+  if (isMutation) {
+    const m = raw.mutation as Record<string, unknown>;
+    if (typeof m !== 'object' || JSON.stringify(Object.keys(m).sort()) !== JSON.stringify(['candidateTests', 'equivalents', 'minKillRate', 'mutants', 'perRunTimeoutSeconds', 'targetPath'])) {
+      throw new ScenarioError('mutation has unexpected or missing keys');
+    }
+    const targetPath = m.targetPath;
+    if (typeof targetPath !== 'string' || !fixturePaths.has(targetPath) || allowedPaths.includes(targetPath)) throw new ScenarioError('mutation.targetPath must be a fixture file the agent cannot modify');
+    const candidateTests = stringArray(m.candidateTests, 'mutation.candidateTests');
+    if (candidateTests.length === 0 || candidateTests.some((p) => !allowedPaths.includes(p))) throw new ScenarioError('mutation.candidateTests must be allowed paths');
+    if (typeof m.minKillRate !== 'number' || m.minKillRate <= 0 || m.minKillRate > 1) throw new ScenarioError('mutation.minKillRate must be in (0, 1]');
+    const perRunTimeoutSeconds = positiveInt(m.perRunTimeoutSeconds, 'mutation.perRunTimeoutSeconds', 600);
+    if (!Array.isArray(m.mutants) || m.mutants.length === 0) throw new ScenarioError('mutation.mutants must not be empty');
+    const seen = new Set<string>();
+    const mutants = (m.mutants as unknown[]).map((entry) => {
+      const e = entry as Record<string, unknown>;
+      if (typeof e !== 'object' || JSON.stringify(Object.keys(e).sort()) !== JSON.stringify(['critical', 'file', 'id']) || typeof e.id !== 'string' || typeof e.critical !== 'boolean' || typeof e.file !== 'string') {
+        throw new ScenarioError('invalid mutant entry');
+      }
+      if (seen.has(e.id)) throw new ScenarioError(`duplicate mutant ${e.id}`);
+      seen.add(e.id);
+      const file = evaluation.find((f) => f.path === e.file);
+      if (file === undefined) throw new ScenarioError(`mutant file '${e.file}' not found under evaluation/`);
+      return { id: e.id, critical: e.critical, content: file.content };
+    });
+    const equivalents = stringArray(m.equivalents, 'mutation.equivalents').map((path) => {
+      const file = evaluation.find((f) => f.path === path);
+      if (file === undefined) throw new ScenarioError(`equivalent file '${path}' not found under evaluation/`);
+      return file.content;
+    });
+    // Every run (baseline, equivalents, mutants) may use its full per-run timeout; keep a 30 s margin.
+    if ((1 + equivalents.length + mutants.length) * perRunTimeoutSeconds + 30 > evaluationTimeoutSeconds) {
+      throw new ScenarioError('evaluationTimeoutSeconds is too short for the mutation runs');
+    }
+    const original = fixture.find((f) => f.path === targetPath);
+    if (original === undefined) throw new ScenarioError('target not found');
+    mutation = { targetPath, original: original.content, candidateTests, mutants, equivalents, minKillRate: m.minKillRate, perRunTimeoutMs: perRunTimeoutSeconds * 1000 };
+  }
+
   const fixtureDigests = digestBundle(fixture);
   const definition: ScenarioDefinition = {
     scenarioId,
@@ -125,7 +181,9 @@ export async function loadScenario(benchmarksDir: string, scenarioId: string): P
     hashes: {
       fixture: listingHash(fixtureDigests),
       prompt: sha256(prompt),
-      evaluator: sha256(`${listingHash(digestBundle(evaluationTests))}${canonicalJson(expectedTests)}`),
+      evaluator: sha256(
+        `${listingHash(digestBundle(evaluationTests))}${canonicalJson(expectedTests)}${mutation === undefined ? '' : canonicalJson({ ...raw.mutation as object, contents: [...mutation.mutants.map((x) => x.content), ...mutation.equivalents].map((c) => sha256(c)) })}`,
+      ),
       policy: sha256(canonicalJson({ allowedPaths, readablePaths, policy, timeoutSeconds, evaluationTimeoutSeconds })),
     },
     gitCommit: null,
@@ -141,5 +199,6 @@ export async function loadScenario(benchmarksDir: string, scenarioId: string): P
     readablePaths,
     evaluationTimeoutSeconds,
     policy: policy as unknown as ScenarioPolicy,
+    ...(mutation === undefined ? {} : { mutation }),
   };
 }

@@ -8,6 +8,20 @@ export interface EvaluationInput {
   readonly trustedTests: readonly WorkspaceFile[];
   readonly expectedTests: readonly string[];
   readonly deadlineMs: number;
+  /** Mutation-testing scenarios (B04): candidate tests are run against these mutants. */
+  readonly mutation?: MutationConfig | undefined;
+}
+
+export interface MutationConfig {
+  readonly targetPath: string;
+  /** Trusted original implementation from the scenario fixture. */
+  readonly original: Uint8Array;
+  readonly candidateTests: readonly string[];
+  readonly mutants: readonly { readonly id: string; readonly critical: boolean; readonly content: Uint8Array }[];
+  /** Behaviour-preserving rewrites of the original; candidate tests must still pass. */
+  readonly equivalents: readonly Uint8Array[];
+  readonly minKillRate: number;
+  readonly perRunTimeoutMs: number;
 }
 
 export interface EvaluationVerdict {

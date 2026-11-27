@@ -30,6 +30,6 @@ test-strategy.md の 22 項目（再構成された索引、正式 AT 採番は�
 ## 未対応・残課題（05-15 本体で扱う）
 - Linux / macOS ホスト、rootless Docker での実測。
 - 長時間の fork bomb、子プロセスによる timeout 偽装、Docker daemon 停止時の挙動。
-- 同一プロセス内の test runner 改変による偽装（原理的な限界。B04 の mutation と合わせて再評価）。
+- 同一プロセス内の test runner 改変による偽装（原理的な限界）。B04 では静的ポリシー・等価実装・挙動差による kill で合格への寄与を遮断（engine-decisions E-27〜E-31）。B01〜B03 では引き続き期待テスト名の照合と exit code で緩和。
 - ECH 使用時の SNI 検査、allowlist 内ホストへの情報送出（原理的に防げない）。
 - 実 PAT の最小権限・失効手順の文書化、ログ全体の秘密スキャン。

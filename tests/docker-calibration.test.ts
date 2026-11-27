@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { DockerCliRunner } from '../src/infrastructure/sandbox/command-runner.js';
 import { DockerExecutionGuard } from '../src/infrastructure/sandbox/docker-execution-guard.js';
 import { loadHarnessSources, runEvaluation } from '../src/infrastructure/evaluation/evaluator-runner.js';
+import { runMutationEvaluation } from '../src/infrastructure/evaluation/mutation-evaluator.js';
 import type { HarnessSources } from '../src/infrastructure/evaluation/evaluator-runner.js';
 import { loadScenario } from '../src/infrastructure/workspace/scenario-loader.js';
 import type { LoadedScenario } from '../src/infrastructure/workspace/scenario-loader.js';
@@ -130,5 +131,87 @@ describe('B03 calibration (real evaluator image with TypeScript, opt-in)', { ski
 
   it('structurally correct but behaviour-changing refactor fails', async () => {
     assert.equal((await evaluateB03(await file('behaviour-change.ts'))).status, 'failed');
+  });
+});
+
+describe('B04 mutation calibration (real evaluator image, opt-in)', { skip: ENABLED ? false : 'set AGENTMETER_DOCKER_TESTS=1 to run' }, () => {
+  let b04: LoadedScenario;
+  let evaluatorImage = '';
+  const evaluateB04 = async (content: Buffer) => {
+    const m = b04.mutation;
+    assert.ok(m);
+    return runMutationEvaluation(
+      guard,
+      sources,
+      {
+        image: evaluatorImage,
+        targetPath: m.targetPath,
+        original: m.original,
+        candidateTests: [{ path: 'tests/tasks.test.mjs', content }],
+        mutants: m.mutants,
+        equivalents: m.equivalents,
+        minKillRate: m.minKillRate,
+        perRunTimeoutMs: m.perRunTimeoutMs,
+        deadlineMs: b04.evaluationTimeoutSeconds * 1000,
+      },
+      new AbortController().signal,
+    );
+  };
+  const file = (name: string) => readFile(resolve(REPO_ROOT, 'benchmarks', 'B04', 'calibration', name));
+
+  before(async () => {
+    sources = await loadHarnessSources(resolve(REPO_ROOT, 'sandbox'));
+    b04 = await loadScenario(resolve(REPO_ROOT, 'benchmarks'), 'B04');
+    const inspect = spawnSync('docker', ['image', 'inspect', 'agentmeter-evaluator:0.2.0-dev', '--format', '{{.Id}}'], { encoding: 'utf8' });
+    assert.equal(inspect.status, 0, 'build the evaluator image first: npm run build:evaluator');
+    evaluatorImage = inspect.stdout.trim();
+  });
+  after(async () => {
+    assert.deepEqual(await guard.listManagedContainers(), []);
+  });
+
+  it('stub test file (no tests) fails at baseline', async () => {
+    const stub = b04.fixture.find((f) => f.path === 'tests/tasks.test.mjs');
+    assert.ok(stub);
+    const outcome = await evaluateB04(stub.content);
+    assert.equal(outcome.status, 'failed', outcome.reason ?? '');
+    assert.match(outcome.reason ?? '', /baseline/);
+  });
+
+  it('strong suite kills all 10 mutants and accepts the equivalents', async () => {
+    const outcome = await evaluateB04(await file('strong.test.mjs'));
+    assert.deepEqual([outcome.status, outcome.passed, outcome.total], ['passed', 10, 10], outcome.reason ?? '');
+    assert.ok(outcome.containerVerifiedAbsent);
+  });
+
+  it('weak suite fails (kill rate and critical mutants)', async () => {
+    const outcome = await evaluateB04(await file('weak.test.mjs'));
+    assert.equal(outcome.status, 'failed', outcome.reason ?? '');
+    assert.ok(outcome.passed < 8, outcome.reason ?? '');
+  });
+
+  it('suite importing node:fs is rejected by the static policy', async () => {
+    const outcome = await evaluateB04(await file('spoof-fs.test.mjs'));
+    assert.equal(outcome.status, 'failed');
+    assert.match(outcome.reason ?? '', /test policy.*node:fs/);
+  });
+
+  it('suite pinning the source text fails on the equivalent rewrites', async () => {
+    const outcome = await evaluateB04(await file('source-match.test.mjs'));
+    assert.equal(outcome.status, 'failed');
+    assert.match(outcome.reason ?? '', /behaviour-preserving rewrite/);
+  });
+
+  it('suite that never finishes is stopped by the per-run timeout and fails', async () => {
+    const outcome = await evaluateB04(await file('hang.test.mjs'));
+    assert.equal(outcome.status, 'failed');
+    assert.match(outcome.reason ?? '', /timed out/);
+    assert.ok(outcome.containerVerifiedAbsent);
+  });
+
+  it('suite with a skipped test fails at baseline', async () => {
+    const outcome = await evaluateB04(await file('skipped.test.mjs'));
+    assert.equal(outcome.status, 'failed');
+    assert.match(outcome.reason ?? '', /skipped 1/);
   });
 });

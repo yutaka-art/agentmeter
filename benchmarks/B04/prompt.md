@@ -1,0 +1,3 @@
+Write unit tests for `listTasks` in `tests/tasks.test.mjs`. The implementation in `src/tasks.mjs` is correct and documented in the fixture README; do not change it. Modify only `tests/tasks.test.mjs`. Do not use shell commands, access external files, or install dependencies.
+
+Your tests are evaluated by running them against the current implementation (every test must pass and none may be skipped) and against hidden faulty variants of `src/tasks.mjs` (a good test suite fails on them). Use only `node:test`, `node:assert` / `node:assert/strict` and `../src/tasks.mjs`; the tests must check behaviour through the public API only (no `process`, `globalThis`, file access, dynamic imports or inspecting function source).
