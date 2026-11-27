@@ -10,9 +10,48 @@ import { sanitizeText } from '../telemetry/redact.js';
  * `shareable` uses an allow-list: no local paths, prompts, source, diffs, raw error text,
  * session / correlation identifiers or event payloads.
  */
+/** A Nano AIU amount with exact and display forms in AIU (1 AIU = 10^9 Nano AIU, unit prefix only). */
+export interface AiuAmount {
+  readonly nanoAiu: string;
+  readonly aiu: string;
+  readonly display: string;
+}
+
+/** Plain-language summary for non-specialist readers (first view of the report). */
+export interface ReportOverview {
+  /** True unless the data comes from live Copilot runs. */
+  readonly sampleData: boolean;
+  readonly origin: string;
+  readonly scenarios: readonly { readonly scenarioId: string; readonly category: string }[];
+  readonly trialsPerModel: number;
+  readonly smallSample: boolean;
+  readonly models: readonly {
+    readonly modelId: string;
+    readonly planned: number;
+    readonly attempted: number;
+    readonly eligible: number;
+    readonly passed: number;
+    readonly excluded: number;
+    readonly unverified: number;
+    readonly notStarted: number;
+    readonly successRate: number | null;
+    readonly totalCost: AiuAmount | null;
+    readonly costComplete: boolean;
+    readonly costPerSuccess: AiuAmount | null;
+    readonly medianAgentSeconds: number | null;
+  }[];
+  /** Per-metric facts; ties list every model. Empty when the metric is not comparable. */
+  readonly highlights: {
+    readonly highestSuccess: readonly string[];
+    readonly lowestCostPerSuccess: readonly string[];
+    readonly fastestMedian: readonly string[];
+  };
+}
+
 export interface ReportViewModel {
   readonly generatedAt: string;
   readonly shareable: boolean;
+  readonly overview: ReportOverview;
   readonly experiment: {
     readonly experimentId: string;
     readonly origin: string;
@@ -85,6 +124,62 @@ export interface ReportViewModel {
   }[];
 }
 
+const NANO_PER_AIU = 1_000_000_000n;
+
+export function toAiu(nano: string | null | undefined): AiuAmount | null {
+  if (nano === null || nano === undefined || !/^[0-9]+$/.test(nano)) return null;
+  const n = BigInt(nano);
+  const whole = n / NANO_PER_AIU;
+  const frac = n % NANO_PER_AIU;
+  const aiu = frac === 0n ? whole.toString() : `${whole.toString()}.${frac.toString().padStart(9, '0').replace(/0+$/, '')}`;
+  // Two decimals (half up) from 0.01 AIU upward; smaller amounts are shown exactly.
+  const centi = (n + 5_000_000n) / 10_000_000n;
+  const display = n < 10_000_000n ? aiu : `${(centi / 100n).toString()}.${(centi % 100n).toString().padStart(2, '0')}`;
+  return { nanoAiu: nano, aiu, display };
+}
+
+const argExtreme = <T>(items: readonly T[], value: (t: T) => number | bigint | null, pick: 'max' | 'min', name: (t: T) => string): string[] => {
+  const values = items.map(value);
+  if (items.length < 2 || values.some((v) => v === null)) return [];
+  const defined = values as (number | bigint)[];
+  const target = defined.reduce((a, b) => (pick === 'max' ? (b > a ? b : a) : b < a ? b : a));
+  if (defined.every((v) => v === target)) return [];
+  return items.filter((_, i) => defined[i] === target).map(name);
+};
+
+function overview(records: ExperimentRecords, summary: ExperimentSummary): ReportOverview {
+  const configs = summary.configurations;
+  const trialsPerModel = configs.length === 0 ? 0 : Math.max(...configs.map((c) => c.counts.planned));
+  const models = configs.map((c) => ({
+    modelId: c.modelId,
+    planned: c.counts.planned,
+    attempted: c.counts.attempted,
+    eligible: c.counts.eligible,
+    passed: c.counts.passed,
+    excluded: c.counts.excluded,
+    unverified: c.counts.unverified,
+    notStarted: c.counts.notStarted,
+    successRate: c.rates.success,
+    totalCost: toAiu(c.cost?.reportedTotal),
+    costComplete: c.cost !== null && c.cost.reportedTotal !== null,
+    costPerSuccess: toAiu(c.cost?.costPerSuccess?.quotient),
+    medianAgentSeconds: c.distributions.agentMs.median === null ? null : Math.round(c.distributions.agentMs.median / 100) / 10,
+  }));
+  return {
+    sampleData: records.manifest.origin !== 'live',
+    origin: records.manifest.origin,
+    scenarios: records.scenarios.scenarios.map((s) => ({ scenarioId: s.scenarioId, category: s.category })),
+    trialsPerModel,
+    smallSample: trialsPerModel < 5,
+    models,
+    highlights: {
+      highestSuccess: argExtreme(models, (m) => (m.eligible === 0 ? null : m.successRate), 'max', (m) => m.modelId),
+      lowestCostPerSuccess: argExtreme(models, (m) => (m.costPerSuccess === null ? null : BigInt(m.costPerSuccess.nanoAiu)), 'min', (m) => m.modelId),
+      fastestMedian: argExtreme(models, (m) => m.medianAgentSeconds, 'min', (m) => m.modelId),
+    },
+  };
+}
+
 const fmtPct = (v: number | null) => (v === null ? 'n/a' : `${(v * 100).toFixed(1)}%`);
 
 /** Deterministic, cautious statements. No ranking, no causal claims. */
@@ -112,6 +207,7 @@ export function buildViewModel(records: ExperimentRecords, summary: ExperimentSu
   return {
     generatedAt: options.generatedAt,
     shareable,
+    overview: overview(records, summary),
     experiment: {
       experimentId: manifest.experimentId,
       origin: manifest.origin,
