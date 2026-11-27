@@ -28,6 +28,7 @@ node dist/cli/index.js --help
 `npm run check` で typecheck → lint → test → build を一括実行します。
 
 ### ドキュメント
+- 利用ガイド：[日本語](docs/guide/ja.md) / [English](docs/guide/en.md)、[SECURITY](SECURITY.md)、[CONTRIBUTING](CONTRIBUTING.md)、[SUPPORT](SUPPORT.md)、[CHANGELOG](CHANGELOG.md)
 - 作業規約：[AGENTS.md](AGENTS.md) / 進捗：[PROJECT_STATUS.md](PROJECT_STATUS.md) / 背景：[PROJECT_CONTEXT.md](PROJECT_CONTEXT.md)
 - 設計（Handover Package v1.0 からの原本コピー）：[docs/](docs/handover/README.md)
 - Bootstrap で新たに決めた事項（提案扱い）：[docs/development/bootstrap-decisions.md](docs/development/bootstrap-decisions.md)
@@ -38,6 +39,6 @@ AgentMeter is a local CLI that measures and compares GitHub Copilot models under
 
 **Current state (v0.2.0, pre-release):** four benchmarks (B01 bug fix, B02 feature, B03 refactoring, B04 unit tests with mutation scoring), `run` / `compare` with the Copilot adapter inside the Execution Guard (internal network + allowlist proxy, hardened containers, independent evaluator), offline `results` / `analyze` / `report` (single-file HTML with a plain-language summary), `doctor`, `models`, `smoke`, a mock adapter and `--plan-only`. Live measurement so far: B01 with one model. The package is `private` and is not published; public release requires the gate in [docs/security/release-checklist.md](docs/security/release-checklist.md).
 
-Development requires Node.js 22 or 24: `npm ci && npm run check`.
+Development requires Node.js 22 or 24: `npm ci && npm run check`. User guide: [docs/guide/en.md](docs/guide/en.md). See also [SECURITY.md](SECURITY.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SUPPORT.md](SUPPORT.md).
 
 Documentation policy: Japanese is the primary working language for design documents during pre-release; user-facing documentation will be provided in both Japanese and English before any public preview.

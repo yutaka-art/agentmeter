@@ -44,6 +44,8 @@ jobs:
       - run: npm run build
       - name: Package content and install check (never publishes)
         run: npm run check:pack
+      - name: Third-party notices are up to date
+        run: node scripts/gen-notices.mjs --check
       - name: Dependency audit (report only until the release gate)
         run: npm audit --omit=dev --audit-level=high
         continue-on-error: true
@@ -72,3 +74,47 @@ jobs:
       - name: No managed containers left behind
         if: always()
         run: test -z "$(docker ps -aq --filter label=agentmeter.managed)"
+
+  supply-chain:
+    name: SBOM and image scan (report only)
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # aquasec/trivy 0.76.2 (2026-11-05), pinned by digest; runs offline against saved image tarballs.
+      TRIVY_IMAGE: aquasec/trivy@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: SBOM of the npm package (CycloneDX)
+        run: mkdir -p supply-chain && npm sbom --omit=dev --sbom-format cyclonedx > supply-chain/agentmeter-npm.cdx.json
+      - name: Build the container images
+        run: |
+          docker pull node@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+          npm run build:agent-worker
+          npm run build:evaluator
+          docker save agentmeter-agent-worker:0.2.0-dev -o supply-chain/agent-worker.tar
+          docker save agentmeter-evaluator:0.2.0-dev -o supply-chain/evaluator.tar
+      - name: Scan images and write image SBOMs (no Docker socket mounted)
+        run: |
+          docker pull "$TRIVY_IMAGE"
+          for name in agent-worker evaluator; do
+            docker run --rm -v "$PWD/supply-chain:/scan" -v trivy-cache:/root/.cache "$TRIVY_IMAGE" image --input "/scan/$name.tar" --severity HIGH,CRITICAL --format table --output "/scan/$name-vulnerabilities.txt" --exit-code 0
+            docker run --rm -v "$PWD/supply-chain:/scan" -v trivy-cache:/root/.cache "$TRIVY_IMAGE" image --input "/scan/$name.tar" --format cyclonedx --output "/scan/$name.cdx.json"
+            echo "### $name (HIGH / CRITICAL)" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 40 "supply-chain/$name-vulnerabilities.txt" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          done
+          rm supply-chain/*.tar
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: supply-chain
+          path: supply-chain/
+          retention-days: 30

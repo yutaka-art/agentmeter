@@ -13,7 +13,10 @@
     "benchmarks",
     "schemas",
     "sandbox",
-    "templates"
+    "templates",
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "engines": {
     "node": "^22.13.0 || ^24.0.0"
@@ -30,7 +33,8 @@
     "build:evaluator": "node scripts/build-evaluator.mjs",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
     "check:pack": "node scripts/check-pack.mjs --install",
-    "scan:secrets": "node scripts/scan-secrets.mjs"
+    "scan:secrets": "node scripts/scan-secrets.mjs",
+    "notices": "node scripts/gen-notices.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
