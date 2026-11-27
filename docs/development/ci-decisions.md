@@ -1,6 +1,6 @@
 # STEP 05-16 CI / npm — 判断記録（2026-11-27、Owner 一任のおすすめ案）
 
-ワークフローはローカルに作成しただけで、GitHub 上では一度も実行していない（remote なし、push 未承認）。
+2026-11-27：Owner 承認により private repo `yutaka-art/agentmeter` を作成し push（commit 作成者は GitHub の noreply アドレスに書き換え、内容は不変）。初回 CI（run 45969470560）は全 7 job 成功：Windows / Linux / macOS × Node 22 / 24 で unit 238/238（Windows は 237+1 skip の可能性あり）、`check:pack`・install OK、`npm audit --omit=dev` 0 件、Linux の実 Docker 59/59。
 
 | # | 判断 | 理由 | 状態 |
 |---|---|---|---|
