@@ -22,7 +22,7 @@
 | 05-15 Security / E2E | 実装・検証完了 / Ownerレビュー待ち | CLI 経由の B01〜B04 E2E、中断、持続的 fork bomb・SIGTERM 無視・常駐子プロセス、Docker daemon 不達時の fail closed、秘密スキャン（`npm run scan:secrets`）、PAT 運用手順。詳細 docs/development/security-acceptance-matrix.md、docs/security/pat-guide.md |
 | 05-16 CI / npm | 完了（private repo yutaka-art/agentmeter で CI 全 7 job 成功、2026-11-27） | Win/Linux/macOS × Node 22/24 + Linux Docker job、SHA 固定、Dependabot、pack 内容・install 検査。Node 22/Linux で 232/232。詳細 docs/development/ci-decisions.md |
 | レポート改善 | 完了（Owner 了承 2026-11-27、細部は後日調整） | 平易な「まとめ」、用語集、日本語 / English、試験用データ表示。report-decisions H-10〜H-14 |
-| 05-17 Release | 棚卸し済み（2026-11-27）/ Owner 判断待ち | 公開ゲート 10 項目：✅2・🟡6・❌2。詳細 docs/development/release-readiness.md。一般公開は未承認。12/18 登壇はローカルデモ + 実測結果を基本線。実測手順 docs/evaluation/live-measurement-plan.md |
+| 05-17 Release | 棚卸し済み（2026-11-27）/ Owner 判断待ち | 公開ゲート 10 項目：✅2・🟡6・❌2（2026-11-28 更新：P0 完了、文書類・SBOM・イメージ検査を追加、残りは Owner 判断と live パイロット）。詳細 docs/development/release-readiness.md。一般公開は未承認。12/18 登壇はローカルデモ + 実測結果を基本線。実測手順 docs/evaluation/live-measurement-plan.md |
 
 ## GOの範囲
 技術成立性：Docker Linux amd64、SDK起動、明示PATによる認証、30モデル取得、1回の固定モデル推論、独立評価の基本例、cgroup制限、強制停止。実際に本体が実装済みという意味ではない。Agent Workerの外部通信がbridgeだったため、allowlistは未検証。Evaluatorは単純な候補2件であり悪意ある出力偽装対策は未検証。
