@@ -28,7 +28,8 @@
     "test:docker": "npm run pretest && node scripts/run-docker-tests.mjs",
     "build:agent-worker": "node scripts/build-agent-worker.mjs",
     "build:evaluator": "node scripts/build-evaluator.mjs",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build"
+    "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "check:pack": "node scripts/check-pack.mjs --install"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -164,13 +164,18 @@ export class DockerExecutionGuard implements ExecutionGuard {
         exit = { kind: 'exited', code: outcome.code ?? -1 };
       } else {
         killIssued = await this.#kill(name, errors);
+        // A referenced timer: an unref'd one lets Node exit mid-cleanup when nothing else is pending.
+        let grace: NodeJS.Timeout | undefined;
         const settled = await Promise.race([
           proc.exited.then(
             () => true,
             () => true,
           ),
-          delay(this.#killGraceMs).then(() => false),
+          new Promise<false>((resolve) => {
+            grace = setTimeout(() => { resolve(false); }, this.#killGraceMs);
+          }),
         ]);
+        clearTimeout(grace);
         if (!settled) {
           errors.push('docker CLI did not exit after kill; terminating the local CLI process');
           proc.terminate();
@@ -228,8 +233,4 @@ export class DockerExecutionGuard implements ExecutionGuard {
     if (!verifiedAbsent) errors.push('container could not be verified as absent');
     return { observed, killIssued, removed, verifiedAbsent, errors };
   }
-}
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms).unref());
 }

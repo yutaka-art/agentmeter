@@ -1,0 +1,38 @@
+# Update proposals only; every update still needs review and approval (SDK 2.0.1 stays pinned).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: /sandbox/agent-worker
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    ignore:
+      - dependency-name: '@microsoft/copilot-sdk' # pinned at 2.0.1; updates need separate approval
+  - package-ecosystem: npm
+    directory: /sandbox/evaluator-image
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+  - package-ecosystem: docker
+    directories:
+      - /sandbox/evaluator-image
+      - /sandbox/agent-worker
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
