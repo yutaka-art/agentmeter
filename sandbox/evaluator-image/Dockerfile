@@ -6,7 +6,9 @@ FROM node@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6e
 WORKDIR /opt/agentmeter-evaluator
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
- && npm cache clean --force
+ && npm cache clean --force  && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-v*     /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
+# Package managers are removed after install: not needed at run time, and they carried most
+# of the image-scan findings outside the Debian base (CI supply-chain job, 2026-11-28).
 
 ENV NODE_ENV=production
 USER 1000:1000

@@ -8,6 +8,13 @@ updates:
     cooldown:
       default-days: 14
     open-pull-requests-limit: 5
+    ignore:
+      # Types must match the lowest supported runtime (Node 22).
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # TypeScript majors wait for typescript-eslint support and a separate review.
+      - dependency-name: 'typescript'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: npm
     directory: /sandbox/agent-worker
     schedule:
@@ -22,6 +29,10 @@ updates:
       interval: weekly
     cooldown:
       default-days: 14
+    ignore:
+      # Kept equal to the host TypeScript version.
+      - dependency-name: 'typescript'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:

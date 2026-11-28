@@ -12,7 +12,9 @@ RUN apt-get update \
 WORKDIR /opt/agentmeter-worker
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
- && npm cache clean --force
+ && npm cache clean --force  && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-v*     /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
+# Package managers are removed after install: not needed at run time, and they carried most
+# of the image-scan findings outside the Debian base (CI supply-chain job, 2026-11-28).
 COPY worker.mjs coding.mjs ./
 
 # Non-secret runtime configuration only. HOME and the runtime directory live on the tmpfs.
