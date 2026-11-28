@@ -59,7 +59,7 @@ if (process.argv.includes('--install')) {
     writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'agentmeter-install-check', private: true, version: '0.0.0' }));
     // Runtime dependencies come from this repository's lockfile-resolved node_modules cache.
     run(['install', '--ignore-scripts', '--no-audit', '--no-fund', '--prefer-offline', join(work, packed.filename)], project);
-    const bin = join(project, 'node_modules', 'agentmeter', 'dist', 'cli', 'index.js');
+    const bin = join(project, 'node_modules', '@yutaka-art', 'agentmeter', 'dist', 'cli', 'index.js');
     const version = spawnSync(process.execPath, [bin, '--version'], { encoding: 'utf8' });
     const expected = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
     if (version.status !== 0 || !version.stdout.includes(expected)) throw new Error(`installed CLI --version failed: ${version.stdout}${version.stderr}`);
