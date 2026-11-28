@@ -1,7 +1,7 @@
 {
   "scenarioId": "B03",
   "category": "refactoring",
-  "scenarioVersion": "1.0.0",
+  "scenarioVersion": "1.1.0",
   "title": "Consolidate duplicated task filtering",
   "timeoutSeconds": 180,
   "evaluationTimeoutSeconds": 60,

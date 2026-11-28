@@ -66,3 +66,9 @@ benchmark-engine.md（ADR 036〜047 の範囲）、scenario-design.md（ADR 048�
 
 校正（実評価用イメージ）：stub（テストなし）FAIL、strong 10/10 PASS、weak FAIL、node:fs 偽装 FAIL（静的）、ソース照合 FAIL（等価実装拒否）、無限ループ FAIL（per-run timeout）、skip FAIL。mock adapter で CLI `run --benchmark B04` が end-to-end に動作（mock は FAILED）。
 残課題：mutant がリポジトリ内にあるため公開後は学習混入を排除できない（scenario-design の既知事項）。候補テストの runner 出力偽装は、mutant を kill するには原本・等価実装との挙動差の観測が必要なため合格には寄与しない。
+
+## 2026-11-28 live パイロット後の修正
+| # | 判断 | 理由 | 状態 |
+|---|---|---|---|
+| E-32 | B03 を 1.1.0 に更新：隠しテスト「filterTasks empty filter returns all」は filter を明示して呼ぶ。live の成果物（filter を必須引数にした正しいリファクタリング）を校正ケース `required-filter.ts`（24/24 PASS）として追加 | prompt は `filterTasks(tasks, filter)` とだけ指定しており、filter 省略を要求していない。仕様外の挙動で不合格にしていた（live パイロット、docs/evidence/live-pilot-2026-11-28.md） | 提案（2026-11-28） |
+

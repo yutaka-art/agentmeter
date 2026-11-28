@@ -53,5 +53,5 @@ test('filterTasks returns new array', () => {
   assert.notEqual(result, ROWS);
   assert.deepEqual(ids(result), [1, 2, 3, 4, 5, 6]);
 });
-test('filterTasks empty filter returns all', () => assert.equal(filterTasks(ROWS).length, 6));
+test('filterTasks empty filter returns all', () => assert.equal(filterTasks(ROWS, { status: undefined, priority: undefined }).length, 6));
 test('filterTasks search empty string matches all', () => assert.equal(filterTasks(ROWS, { search: '' }).length, 6));

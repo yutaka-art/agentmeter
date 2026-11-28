@@ -132,6 +132,11 @@ describe('B03 calibration (real evaluator image with TypeScript, opt-in)', { ski
   it('structurally correct but behaviour-changing refactor fails', async () => {
     assert.equal((await evaluateB03(await file('behaviour-change.ts'))).status, 'failed');
   });
+
+  it('refactor with a required filter parameter passes (prompt does not ask for an optional filter, 1.1.0)', async () => {
+    const outcome = await evaluateB03(await file('required-filter.ts'));
+    assert.deepEqual([outcome.status, outcome.passed], ['passed', 24], outcome.reason ?? '');
+  });
 });
 
 describe('B04 mutation calibration (real evaluator image, opt-in)', { skip: ENABLED ? false : 'set AGENTMETER_DOCKER_TESTS=1 to run' }, () => {
