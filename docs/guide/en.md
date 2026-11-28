@@ -27,6 +27,8 @@ When every `doctor` check is ok you are ready. Below, `agentmeter` means `node d
 agentmeter benchmarks
 agentmeter compare --benchmark B01 --model mock-model-a --model mock-model-b --adapter mock
 agentmeter report --latest --report-format html    # open the printed file in a browser
+agentmeter compare --benchmark all --model mock-model-a --model mock-model-b --adapter mock --trials 1   # all benchmarks at once
+agentmeter report --last 2                         # combine the two latest experiments into one report
 ```
 The mock adapter does no inference and changes no files, so trials are FAILED and the report shows a
 "sample data" banner.

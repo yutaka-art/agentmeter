@@ -66,6 +66,18 @@ describe('end to end through the CLI: B01-B04 with the mock adapter and the real
     });
   }
 
+  it('compare --benchmark all runs every benchmark in one experiment, and --last combines experiments', async () => {
+    const result = await invoke(['compare', '--benchmark', 'all', '--model', 'mock-model-a', '--model', 'mock-model-b', '--adapter', 'mock', '--trials', '1', '--seed', '4']);
+    assert.equal(result.code, ExitCode.BenchmarkFailure, result.stderr);
+    assert.match(result.stdout, /By benchmark:/);
+    for (const id of ['B01', 'B02', 'B03', 'B04']) assert.match(result.stdout, new RegExp(`${id}\\s+mock-model-a\\s+0/1`));
+    const combined = await invoke(['report', '--last', '3']);
+    assert.equal(combined.code, 0, combined.stderr);
+    const html = await readFile(combined.stdout.trim(), 'utf8');
+    assert.ok(combined.stdout.trim().endsWith('combined-report.html'));
+    assert.ok(html.includes('"experiments"') && html.includes('e3:'));
+  });
+
   it('stored results and reports contain no credential-like strings', async () => {
     const scan = await scanTreeForSecrets(join(work, 'agentmeter-results'));
     assert.ok(scan.filesScanned > 20, `scanned ${scan.filesScanned}`);

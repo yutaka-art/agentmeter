@@ -122,10 +122,10 @@ export class FileResultRepository implements ResultRepository, ResultReader, Ana
   }
 
   /** Writes a regenerable report file under `reports/` (allow-listed names only). */
-  async writeReport(experimentId: string, name: 'summary.csv' | 'report.html', content: string): Promise<void> {
+  async writeReport(experimentId: string, name: 'summary.csv' | 'report.html' | 'combined-report.html', content: string): Promise<void> {
     const id = this.#experimentId(experimentId);
     // Runtime re-check: callers may pass untyped values.
-    if (!['summary.csv', 'report.html'].includes(name)) throw new StorageError('unsafe_path', 'unknown report name');
+    if (!['summary.csv', 'report.html', 'combined-report.html'].includes(name)) throw new StorageError('unsafe_path', 'unknown report name');
     await this.#readDocument(id, 'manifest.json', 'agentmeter.manifest');
     await this.#writeBytes(id, `reports/${name}`, Buffer.from(content, 'utf8'), 'mutable');
   }

@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { runExperiment } from '../src/application/use-cases/run-experiment.js';
 import { analyzeCost } from '../src/domain/cost/cost-analyzer.js';
 import { summarizeExperiment } from '../src/domain/stats/statistics.js';
-import { buildViewModel, toAiu } from '../src/infrastructure/reporting/view-model.js';
+import { buildViewModel, combineViewModels, toAiu } from '../src/infrastructure/reporting/view-model.js';
 import { loadDashboardAssets, renderHtmlReport } from '../src/infrastructure/reporting/html-report.js';
 import { engineSetup } from './support/engine-fixture.js';
 import { REPO_ROOT } from './support/paths.js';
@@ -52,5 +52,35 @@ describe('plain-language report overview', () => {
     const o = buildViewModel(run.records, summarizeExperiment(run.records, AT, cost), cost, { shareable: true, generatedAt: AT }).overview;
     assert.deepEqual(o.highlights.highestSuccess, []);
     assert.deepEqual(o.highlights.lowestCostPerSuccess, [], 'no successes, no cost per success');
+  });
+
+  it('combines several experiments with exact sums and distinct identifiers', async () => {
+    const view = async (experimentId: string, behavior: 'correct' | 'incorrect') => {
+      const setup = await engineSetup({ experimentId, trials: 2, behaviorFor: (m) => (m === 'mock-model-a' ? 'correct' : behavior) });
+      const run = await runExperiment(setup.deps, setup.input, new AbortController().signal);
+      const cost = analyzeCost(run.records, AT);
+      return buildViewModel(run.records, summarizeExperiment(run.records, AT, cost), cost, { shareable: false, generatedAt: AT });
+    };
+    const one = await view('exp-one', 'incorrect');
+    const two = await view('exp-two', 'correct');
+    assert.equal(one.overview.matrix.length, 2, 'one benchmark x two models');
+    assert.equal(one.overview.trialsPerModel, 2);
+    const combined = combineViewModels([one, two], AT);
+    assert.deepEqual(combined.overview.experiments, ['exp-one', 'exp-two']);
+    const b = combined.overview.models.find((m) => m.modelId === 'mock-model-b');
+    assert.ok(b);
+    assert.deepEqual([b.attempted, b.passed], [4, 2]);
+    const parts = [one, two].map((v) => v.overview.models.find((m) => m.modelId === 'mock-model-b')?.totalCost?.nanoAiu ?? '0');
+    assert.equal(b.totalCost?.nanoAiu, String(parts.reduce((a, x) => a + BigInt(x), 0n)));
+    assert.equal(combined.overview.matrix.length, 4);
+    assert.equal(new Set(combined.trials.map((t) => t.trialId)).size, combined.trials.length, 'trial ids stay unique');
+    assert.ok(combined.trials.every((t) => /^e[12]:/.test(t.trialId)));
+    assert.equal(combined.overview.comparable, true, 'same benchmarks and trial counts');
+    assert.deepEqual(combined.overview.highlights.highestSuccess, ['mock-model-a']);
+    const three = await view('exp-three', 'correct');
+    const uneven = combineViewModels([one, { ...three, overview: { ...three.overview, matrix: three.overview.matrix.filter((c) => c.modelId === 'mock-model-a'), models: three.overview.models.filter((m) => m.modelId === 'mock-model-a') } }], AT);
+    assert.equal(uneven.overview.comparable, false, 'mock-model-a ran more trials than mock-model-b');
+    assert.deepEqual(uneven.overview.highlights, { highestSuccess: [], lowestCostPerSuccess: [], fastestMedian: [] });
+    assert.equal(combineViewModels([one], AT), one);
   });
 });

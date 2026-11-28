@@ -21,3 +21,8 @@
 - CodeQL、SBOM、container scan は Actions の追加導入（SHA 固定）とあわせて別途。
 - benchmarks の `calibration/` を package に含めるか（実行時は不要）。現状は含めている。
 - GitHub へ push して CI を実走させるには remote 作成と push の承認が必要（一般公開とは別に private repo でも可）。
+
+## 2026-11-28 リリース手順の準備（公開はしない）
+| # | 判断 | 理由 | 状態 |
+|---|---|---|---|
+| CI-8 | `.github/workflows/release.yml`：手動起動のみ、既定は dry run、`npm-publish` environment（承認者は Owner がリポジトリ設定で指定）、OIDC（id-token）で provenance 付き publish、npm トークンは保存しない。package.json が `private: true` の間は publish ステップが失敗して止まる | 公開 GO 後すぐ出せる状態にしつつ、誤って公開できない多重の歯止め | 提案 |

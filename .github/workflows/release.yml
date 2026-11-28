@@ -1,0 +1,53 @@
+# AgentMeter release (prepared, not active). Publishing needs ALL of:
+#  1. the Owner's explicit public-release GO (docs/security/release-checklist.md),
+#  2. `"private": false` in package.json (the job refuses to publish a private package),
+#  3. npm trusted publishing (OIDC) configured for @yutaka-art/agentmeter on npmjs.com,
+#  4. approval of the `npm-publish` environment (required reviewers set in repository settings),
+#  5. `dry_run: false` chosen when starting the workflow by hand.
+# No npm token is stored anywhere; publishing uses the workflow's OIDC identity with provenance.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only pack and run npm publish --dry-run'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm run check:pack
+      - run: node scripts/gen-notices.mjs --check
+      - name: Refuse to publish a private package
+        if: ${{ !inputs.dry_run }}
+        run: |
+          if [ "$(node -p "require('./package.json').private === true")" = "true" ]; then
+            echo "package.json is private: publishing is disabled until the Owner's release GO." >&2
+            exit 1
+          fi
+      - name: Publish (dry run)
+        if: ${{ inputs.dry_run }}
+        run: npm publish --dry-run --access public --ignore-scripts
+      - name: Publish with provenance
+        if: ${{ !inputs.dry_run }}
+        run: npm publish --provenance --access public --ignore-scripts

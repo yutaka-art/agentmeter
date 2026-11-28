@@ -81,6 +81,10 @@
       what: '何を測ったか',
       whatBody: (o) => `${o.models.length} 個のモデルに、同じ課題（${o.scenarios.map((s) => `${s.scenarioId} ${CATEGORY.ja[s.category] || s.category}`).join('、')}）を同じ条件で ${o.trialsPerModel} 回ずつ解かせました。毎回まっさらな作業環境から始め、外部と隔離した環境で動かし、合否は AI の自己申告ではなく隠しテストで独立に判定しています。`,
       results: '結果',
+      byTask: '課題ごとの結果',
+      byTaskHead: ['課題', 'モデル', '合格', '作業時間（中央値）', '使ったクレジット（AIU）'],
+      experiments: (n) => `${n} 件の実験をまとめて表示しています。`,
+      notComparable: 'モデルごとに解いた課題や回数が違うため、モデル別の合計は比べられません。下の「課題ごとの結果」で比べてください。',
       success: '成功率',
       times: (p, n) => `${n} 回中 ${p} 回成功`,
       noEligible: '比較できる試行なし',
@@ -115,6 +119,10 @@
       what: 'What was measured',
       whatBody: (o) => `${o.models.length} model(s) each solved the same task (${o.scenarios.map((s) => `${s.scenarioId} ${CATEGORY.en[s.category] || s.category}`).join(', ')}) ${o.trialsPerModel} time(s) under identical conditions: a fresh workspace every time, an isolated sandbox, and pass/fail decided by hidden tests, never by the AI itself.`,
       results: 'Results',
+      byTask: 'Results by benchmark',
+      byTaskHead: ['Benchmark', 'Model', 'Passed', 'Working time (median)', 'Credits used (AIU)'],
+      experiments: (n) => `Combined view of ${n} experiments.`,
+      notComparable: 'Models did not all run the same benchmarks the same number of times, so per-model totals are not comparable. Compare the results by benchmark below.',
       success: 'Success rate',
       times: (p, n) => `${p} of ${n} succeeded`,
       noEligible: 'no comparable trials',
@@ -201,7 +209,7 @@
     if (h.highestSuccess.length > 0) facts.push(tt.factSuccess(h.highestSuccess));
     if (h.lowestCostPerSuccess.length > 0) facts.push(tt.factCost(h.lowestCostPerSuccess));
     if (h.fastestMedian.length > 0) facts.push(tt.factTime(h.fastestMedian));
-    if (facts.length === 0) facts.push(tt.factNone);
+    if (facts.length === 0) facts.push(o.comparable ? tt.factNone : tt.notComparable);
     const aiuNumber = (a) => (a === null ? null : Number(a.aiu));
     return [
       o.sampleData ? el('p', { class: 'banner', role: 'note' }, tt.sample) : null,
@@ -209,12 +217,29 @@
       el('p', { class: 'lead' }, tt.whatBody(o)),
       el('h2', {}, tt.results),
       el('div', { class: 'cards' }, o.models.map(card)),
+      o.experiments.length > 1 ? el('p', { class: 'note' }, tt.experiments(o.experiments.length)) : null,
+      o.comparable ? null : el('p', { class: 'banner', role: 'note' }, tt.notComparable),
+      o.scenarios.length > 1
+        ? el('section', {}, [
+            el('h2', {}, tt.byTask),
+            tableOf(
+              tt.byTaskHead,
+              o.matrix.map((c) => [
+                `${c.scenarioId} ${(CATEGORY[lang][(o.scenarios.find((s) => s.scenarioId === c.scenarioId) || {}).category] || '')}`.trim(),
+                c.modelId,
+                c.eligible === 0 ? tt.noEligible : tt.times(c.passed, c.eligible),
+                c.medianAgentSeconds === null ? tt.none : tt.seconds(c.medianAgentSeconds),
+                c.totalCost ? c.totalCost.display : tt.incomplete,
+              ]),
+            ),
+          ])
+        : null,
       el('h2', {}, tt.facts),
       el('ul', { class: 'facts' }, facts.map((f) => el('li', {}, f))),
       o.smallSample ? el('p', { class: 'note' }, tt.small(o.trialsPerModel)) : null,
-      bars(tt.chartSuccess, o.models.map((m) => ({ label: m.modelId, value: m.eligible === 0 ? null : (m.successRate || 0) * 100 })), '%', 0),
-      bars(tt.chartCost, o.models.map((m) => ({ label: m.modelId, value: aiuNumber(m.costPerSuccess) })), 'AIU', 3),
-      bars(tt.chartTime, o.models.map((m) => ({ label: m.modelId, value: m.medianAgentSeconds })), lang === 'ja' ? '秒' : 's', 1),
+      o.comparable ? bars(tt.chartSuccess, o.models.map((m) => ({ label: m.modelId, value: m.eligible === 0 ? null : (m.successRate || 0) * 100 })), '%', 0) : null,
+      o.comparable ? bars(tt.chartCost, o.models.map((m) => ({ label: m.modelId, value: aiuNumber(m.costPerSuccess) })), 'AIU', 3) : null,
+      o.comparable ? bars(tt.chartTime, o.models.map((m) => ({ label: m.modelId, value: m.medianAgentSeconds })), lang === 'ja' ? '秒' : 's', 1) : null,
       el('p', { class: 'note' }, tt.unitNote),
     ];
   }

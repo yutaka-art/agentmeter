@@ -54,6 +54,12 @@ node dist/cli/index.js compare --benchmark B04 --model <A> --model <B> --model <
 - 1 コマンドごとに PAT の入力を求められる。途中で止めたいときは Ctrl+C（次の試行を始めずに止まり、それまでの結果は残る）。
 - エージェントの制限時間は課題の定義どおり（B01 120 秒、B02〜B04 180 秒）。
 
+全課題が終わったら、4 つの実験を 1 つのレポートにまとめられる（課題 × モデルの表付き）。
+```powershell
+node dist/cli/index.js report --last 4
+node dist/cli/index.js report --last 4 --shareable
+```
+
 ## 3. 各コマンドの後
 ```powershell
 npm run scan:secrets

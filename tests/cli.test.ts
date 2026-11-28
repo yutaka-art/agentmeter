@@ -133,6 +133,21 @@ describe('experiment commands (no Docker needed)', () => {
     assert.equal((await invoke(['run', '--benchmark', 'B01', '--model', 'mock-model-a', '--adapter', 'mock', '--trials', '21'])).code, ExitCode.InvalidConfiguration);
   });
 
+  it('plans several benchmarks in one experiment and enforces the trial limit', async () => {
+    const all = await invoke(['compare', '--benchmark', 'all', '--model', 'mock-model-a', '--model', 'mock-model-b', '--adapter', 'mock', '--plan-only', '--trials', '1', '--seed', '3', '--format', 'json']);
+    assert.equal(all.code, 0, all.stderr);
+    const plan = JSON.parse(all.stdout) as { scenarioIds: string[]; trials: { scenarioId: string }[]; settings: { timeoutSeconds: number } };
+    assert.deepEqual(plan.scenarioIds, ['B01', 'B02', 'B03', 'B04']);
+    assert.equal(plan.trials.length, 8);
+    assert.equal(plan.settings.timeoutSeconds, 180, 'largest scenario timeout');
+    const pair = await invoke(['run', '--benchmark', 'B01,B04', '--model', 'mock-model-a', '--adapter', 'mock', '--plan-only', '--format', 'json']);
+    assert.deepEqual((JSON.parse(pair.stdout) as { scenarioIds: string[] }).scenarioIds, ['B01', 'B04']);
+    const tooMany = await invoke(['compare', '--benchmark', 'all', '--model', 'mock-model-a', '--model', 'mock-model-b', '--adapter', 'mock', '--plan-only', '--trials', '3']);
+    assert.equal(tooMany.code, ExitCode.InvalidConfiguration);
+    assert.equal((await invoke(['run', '--benchmark', 'B01,B01', '--model', 'mock-model-a', '--adapter', 'mock', '--plan-only'])).code, ExitCode.InvalidConfiguration);
+    assert.equal((await invoke(['run', '--benchmark', 'B01,B99', '--model', 'mock-model-a', '--adapter', 'mock', '--plan-only'])).code, ExitCode.InvalidConfiguration);
+  });
+
   it('plans without inference (--plan-only) and rejects unknown models', async () => {
     const result = await invoke(['compare', '--benchmark', 'B01', '--model', 'mock-model-a', '--model', 'mock-model-b', '--adapter', 'mock', '--plan-only', '--seed', '7', '--format', 'json']);
     assert.equal(result.code, 0, result.stderr);

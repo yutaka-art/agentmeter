@@ -26,6 +26,8 @@ node dist/cli/index.js doctor --adapter mock
 agentmeter benchmarks                                      # 課題の一覧（B01〜B04）
 agentmeter compare --benchmark B01 --model mock-model-a --model mock-model-b --adapter mock
 agentmeter report --latest --report-format html            # 表示されたファイルをブラウザで開く
+agentmeter compare --benchmark all --model mock-model-a --model mock-model-b --adapter mock --trials 1   # 4 課題をまとめて
+agentmeter report --last 2                                 # 直近 2 件の実験を 1 つのレポートに
 ```
 `--adapter mock` は推論をしない模擬 AI です。ファイルを直さないので結果は FAILED になり、レポートには「試験用データ」と表示されます。
 

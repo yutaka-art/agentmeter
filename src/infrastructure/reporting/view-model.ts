@@ -42,12 +42,30 @@ export interface ReportOverview {
     readonly estimatedTotal: AiuAmount | null;
     readonly medianAgentSeconds: number | null;
   }[];
+  /** Benchmark × model results (one cell per planned pair). */
+  readonly matrix: readonly ScenarioCell[];
+  /** Experiments this overview covers (more than one for a combined report). */
+  readonly experiments: readonly string[];
+  /** False when models did not all run the same benchmarks: per-model totals are then not compared. */
+  readonly comparable: boolean;
   /** Per-metric facts; ties list every model. Empty when the metric is not comparable. */
   readonly highlights: {
     readonly highestSuccess: readonly string[];
     readonly lowestCostPerSuccess: readonly string[];
     readonly fastestMedian: readonly string[];
   };
+}
+
+export interface ScenarioCell {
+  readonly scenarioId: string;
+  readonly modelId: string;
+  readonly planned: number;
+  readonly attempted: number;
+  readonly eligible: number;
+  readonly passed: number;
+  readonly medianAgentSeconds: number | null;
+  /** Reported cost of all attempted trials of the cell; null unless every one has a complete value. */
+  readonly totalCost: AiuAmount | null;
 }
 
 export interface ReportViewModel {
@@ -153,7 +171,9 @@ const argExtreme = <T>(items: readonly T[], value: (t: T) => number | bigint | n
 
 function overview(records: ExperimentRecords, summary: ExperimentSummary, cost: CostAnalysis): ReportOverview {
   const configs = summary.configurations;
-  const trialsPerModel = configs.length === 0 ? 0 : Math.max(...configs.map((c) => c.counts.planned));
+  const matrix = scenarioMatrix(records, cost);
+  // Trials per model and benchmark (a multi-benchmark plan repeats each benchmark this many times).
+  const trialsPerModel = matrix.length === 0 ? 0 : Math.max(...matrix.map((c) => c.planned));
   const models = configs.map((c) => ({
     modelId: c.modelId,
     planned: c.counts.planned,
@@ -177,11 +197,141 @@ function overview(records: ExperimentRecords, summary: ExperimentSummary, cost: 
     trialsPerModel,
     smallSample: trialsPerModel < 5,
     models,
+    matrix,
+    experiments: [records.manifest.experimentId],
+    comparable: true,
     highlights: {
       highestSuccess: argExtreme(models, (m) => (m.eligible === 0 ? null : m.successRate), 'max', (m) => m.modelId),
       lowestCostPerSuccess: argExtreme(models, (m) => (m.costPerSuccess === null ? null : BigInt(m.costPerSuccess.nanoAiu)), 'min', (m) => m.modelId),
       fastestMedian: argExtreme(models, (m) => m.medianAgentSeconds, 'min', (m) => m.modelId),
     },
+  };
+}
+
+/** Per benchmark × model results; one cell per (scenario, configuration) in the plan. */
+export function scenarioMatrix(records: ExperimentRecords, cost: CostAnalysis): ScenarioCell[] {
+  const cells: ScenarioCell[] = [];
+  for (const scenarioId of records.plan.scenarioIds) {
+    for (const configuration of records.plan.configurations) {
+      const planned = records.plan.trials.filter((t) => t.scenarioId === scenarioId && t.configurationId === configuration.configurationId);
+      const ids = new Set(planned.map((t) => t.trialId));
+      const trials = records.trials.filter((t) => ids.has(t.result.trialId));
+      const eligible = trials.filter((t) => t.result.eligibility.status === 'eligible');
+      const agent = trials.map((t) => t.result.timing.durationsMs.agent.value).filter((v): v is number => v !== null).sort((a, b) => a - b);
+      const costs = cost.trials.filter((c) => ids.has(c.trialId));
+      const complete = costs.length === trials.length && trials.length > 0 && costs.every((c) => c.reported.status === 'complete' && c.reported.amount !== null);
+      cells.push({
+        scenarioId,
+        modelId: configuration.modelId,
+        planned: planned.length,
+        attempted: trials.length,
+        eligible: eligible.length,
+        passed: eligible.filter((t) => t.result.evaluation.status === 'passed').length,
+        medianAgentSeconds: median(agent),
+        totalCost: complete ? toAiu(costs.reduce((a, c) => a + BigInt(c.reported.amount as string), 0n).toString()) : null,
+      });
+    }
+  }
+  return cells;
+}
+
+function median(sorted: readonly number[]): number | null {
+  if (sorted.length === 0) return null;
+  const mid = Math.floor(sorted.length / 2);
+  const ms = sorted.length % 2 === 1 ? (sorted[mid] as number) : ((sorted[mid - 1] as number) + (sorted[mid] as number)) / 2;
+  return Math.round(ms / 100) / 10;
+}
+
+const sumAiu = (amounts: readonly (AiuAmount | null)[]): AiuAmount | null =>
+  amounts.length === 0 || amounts.some((a) => a === null) ? null : toAiu(amounts.reduce((acc, a) => acc + BigInt((a as AiuAmount).nanoAiu), 0n).toString());
+
+/**
+ * Combines the reports of several experiments (for example one `compare` per benchmark) into one
+ * view. Counts and costs are summed exactly; medians are recomputed from every trial; identifiers
+ * are prefixed with the experiment's position (e1:, e2:, …) so details stay distinguishable.
+ * Rates still use eligible trials only, and a total is shown only when every part has one.
+ */
+export function combineViewModels(parts: readonly ReportViewModel[], generatedAt: string): ReportViewModel {
+  if (parts.length === 0) throw new Error('nothing to combine');
+  if (parts.length === 1) return parts[0] as ReportViewModel;
+  const prefix = (i: number, id: string) => `e${i + 1}:${id}`;
+  const modelOfConfig = new Map<string, string>();
+  parts.forEach((p, i) => { for (const c of p.configurations) modelOfConfig.set(prefix(i, c.configurationId), c.modelId); });
+  const agentByModel = new Map<string, number[]>();
+  parts.forEach((p, i) => {
+    for (const pr of p.profiler) {
+      const model = modelOfConfig.get(prefix(i, pr.configurationId));
+      const ms = pr.durationsMs.agent;
+      if (model !== undefined && typeof ms === 'number') agentByModel.set(model, [...(agentByModel.get(model) ?? []), ms]);
+    }
+  });
+  const modelIds = [...new Set(parts.flatMap((p) => p.overview.models.map((m) => m.modelId)))];
+  const models = modelIds.map((modelId) => {
+    const rows = parts.flatMap((p) => p.overview.models.filter((m) => m.modelId === modelId));
+    const sum = (k: 'planned' | 'attempted' | 'eligible' | 'passed' | 'excluded' | 'unverified' | 'notStarted') => rows.reduce((a, r) => a + r[k], 0);
+    const eligible = sum('eligible');
+    const passed = sum('passed');
+    const totalCost = sumAiu(rows.map((r) => r.totalCost));
+    return {
+      modelId,
+      planned: sum('planned'),
+      attempted: sum('attempted'),
+      eligible,
+      passed,
+      excluded: sum('excluded'),
+      unverified: sum('unverified'),
+      notStarted: sum('notStarted'),
+      successRate: eligible === 0 ? null : passed / eligible,
+      totalCost,
+      costComplete: rows.every((r) => r.costComplete),
+      costPerSuccess: totalCost === null || passed === 0 ? null : toAiu((BigInt(totalCost.nanoAiu) / BigInt(passed)).toString()),
+      estimatedTotal: sumAiu(rows.map((r) => r.estimatedTotal)),
+      medianAgentSeconds: median([...(agentByModel.get(modelId) ?? [])].sort((a, b) => a - b)),
+    };
+  });
+  const trialsPerModel = Math.max(...parts.map((p) => p.overview.trialsPerModel));
+  const first = parts[0] as ReportViewModel;
+  const matrix = parts.flatMap((p) => p.overview.matrix);
+  const workOf = (modelId: string) => matrix.filter((c) => c.modelId === modelId).map((c) => `${c.scenarioId}:${String(c.planned)}`).sort().join(',');
+  // Totals are comparable only when every model ran the same benchmarks the same number of times.
+  const comparable = parts.every((p) => p.overview.comparable) && new Set(modelIds.map(workOf)).size <= 1;
+  const scenarios = parts.flatMap((p) => p.overview.scenarios).filter((s, i, all) => all.findIndex((x) => x.scenarioId === s.scenarioId) === i);
+  const origins = [...new Set(parts.map((p) => p.overview.origin))];
+  return {
+    generatedAt,
+    shareable: parts.every((p) => p.shareable),
+    overview: {
+      sampleData: parts.some((p) => p.overview.sampleData),
+      origin: origins.join(', '),
+      scenarios,
+      trialsPerModel,
+      smallSample: trialsPerModel < 5,
+      models,
+      matrix,
+      experiments: parts.flatMap((p) => p.overview.experiments),
+      comparable,
+      highlights: comparable
+        ? {
+            highestSuccess: argExtreme(models, (m) => (m.eligible === 0 ? null : m.successRate), 'max', (m) => m.modelId),
+            lowestCostPerSuccess: argExtreme(models, (m) => (m.costPerSuccess === null ? null : BigInt(m.costPerSuccess.nanoAiu)), 'min', (m) => m.modelId),
+            fastestMedian: argExtreme(models, (m) => m.medianAgentSeconds, 'min', (m) => m.modelId),
+          }
+        : { highestSuccess: [], lowestCostPerSuccess: [], fastestMedian: [] },
+    },
+    experiment: {
+      ...first.experiment,
+      experimentId: `combined (${String(parts.length)} experiments)`,
+      scenarios: parts.flatMap((p) => p.experiment.scenarios),
+    },
+    findings: parts.flatMap((p, i) => p.findings.map((f) => `[e${i + 1} ${p.experiment.experimentId}] ${f}`)),
+    configurations: parts.flatMap((p, i) =>
+      p.configurations.map((c) => ({ ...c, configurationId: prefix(i, c.configurationId), modelId: `${c.modelId} [e${i + 1} ${p.overview.scenarios.map((s) => s.scenarioId).join('+')}]` })),
+    ),
+    cost: { rule: first.cost.rule, trials: parts.flatMap((p, i) => p.cost.trials.map((t) => ({ ...t, trialId: prefix(i, t.trialId), configurationId: prefix(i, t.configurationId) }))) },
+    cache: parts.flatMap((p, i) => p.cache.map((t) => ({ ...t, trialId: prefix(i, t.trialId), configurationId: prefix(i, t.configurationId) }))),
+    profiler: parts.flatMap((p, i) => p.profiler.map((t) => ({ ...t, trialId: prefix(i, t.trialId), configurationId: prefix(i, t.configurationId) }))),
+    models: parts.flatMap((p) => p.models).filter((m, i, all) => all.findIndex((x) => x.modelId === m.modelId) === i),
+    trials: parts.flatMap((p, i) => p.trials.map((t) => ({ ...t, trialId: prefix(i, t.trialId), configurationId: prefix(i, t.configurationId) }))),
   };
 }
 

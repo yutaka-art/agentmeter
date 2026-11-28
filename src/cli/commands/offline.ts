@@ -3,7 +3,7 @@ import { analyzeCost } from '../../domain/cost/cost-analyzer.js';
 import { summarizeExperiment } from '../../domain/stats/statistics.js';
 import type { ExperimentSummary } from '../../domain/stats/statistics.js';
 import { loadScenario } from '../../infrastructure/workspace/scenario-loader.js';
-import { buildViewModel } from '../../infrastructure/reporting/view-model.js';
+import { buildViewModel, combineViewModels } from '../../infrastructure/reporting/view-model.js';
 import { loadDashboardAssets, renderHtmlReport } from '../../infrastructure/reporting/html-report.js';
 import type { CostAnalysis } from '../../domain/cost/cost-analyzer.js';
 import type { ExperimentRecords } from '../../domain/benchmark/consistency.js';
@@ -108,12 +108,52 @@ function openFile(path: string): void {
 }
 
 /** `report --latest|--experiment ID [--report-format html|json|csv] [--shareable] [--open]` — offline. */
+/** Combined HTML report over several experiments (`--experiment A --experiment B …` or `--last N`). */
+async function combinedReport(values: Record<string, unknown>, ids: readonly string[], format: string, ctx: CliContext): Promise<number> {
+  const out = outputOptions(values);
+  if (format !== 'html') throw new UsageError('combined reports are HTML only');
+  if (values.latest === true || (ids.length > 0 && values.last !== undefined)) throw new UsageError('use either --last N or several --experiment options');
+  const repo = await openRepository(ctx, str(values, 'results-dir'));
+  const listed = (await repo.list()).experiments;
+  const selected = ids.length > 0 ? [...ids] : listed.slice(0, int(values, 'last', 2, 2, 20)).map((e) => e.experimentId).reverse();
+  if (selected.length < 2) throw new UsageError('a combined report needs at least two experiments');
+  const generatedAt = ctx.now();
+  const parts = [];
+  for (const id of selected) {
+    const loaded = await repo.load(id);
+    if (loaded.issues.length > 0) {
+      ctx.io.stderr(`experiment ${id} failed validation (${loaded.issues.length} issues); run analyze for details\n`);
+      return ExitCode.Unverified;
+    }
+    const cost = analyzeCost(loaded.records, generatedAt);
+    parts.push(buildViewModel(loaded.records, summarizeExperiment(loaded.records, generatedAt, cost), cost, { shareable: values.shareable === true, generatedAt }));
+  }
+  const html = renderHtmlReport(combineViewModels(parts, generatedAt), await loadDashboardAssets(ctx.paths.templates));
+  const target = selected[selected.length - 1] as string;
+  await repo.writeReport(target, 'combined-report.html', html);
+  const written = join(resolve(ctx.cwd, str(values, 'results-dir') ?? 'agentmeter-results'), target, 'reports', 'combined-report.html');
+  if (out.format === 'json') emitJson(ctx.io, { experiments: selected, written: `${target}/reports/combined-report.html`, shareable: values.shareable === true });
+  else ctx.io.stdout(`${written}\n`);
+  if (values.open === true) openFile(written);
+  return ExitCode.Success;
+}
+
 export async function reportCommand(args: readonly string[], ctx: CliContext): Promise<number> {
-  const values = parseCommand(args, { latest: { type: 'boolean' }, experiment: { type: 'string' }, 'report-format': { type: 'string' }, shareable: { type: 'boolean' }, open: { type: 'boolean' } });
+  const values = parseCommand(args, {
+    latest: { type: 'boolean' },
+    experiment: { type: 'string', multiple: true },
+    last: { type: 'string' },
+    'report-format': { type: 'string' },
+    shareable: { type: 'boolean' },
+    open: { type: 'boolean' },
+  });
   const out = outputOptions(values);
   const format = str(values, 'report-format') ?? 'html';
   if (!['json', 'csv', 'html'].includes(format)) throw new UsageError('--report-format must be html, json or csv');
   if (values.open === true && format !== 'html') throw new UsageError('--open applies to HTML reports only');
+  const ids = (values.experiment as string[] | undefined) ?? [];
+  if (ids.length > 1 || values.last !== undefined) return combinedReport(values, ids, format, ctx);
+  if (ids.length === 1) values.experiment = ids[0];
   const { summary, cost, records, issues, experimentId } = await loadAndAnalyze(values, ctx);
   if (summary === null) {
     ctx.io.stderr(`experiment ${experimentId} failed validation (${issues.length} issues); run analyze for details\n`);

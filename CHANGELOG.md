@@ -24,6 +24,9 @@ THIRD_PARTY_NOTICES (the design's pack allowlist); this changelog and SECURITY.m
   kept separate; statistics with coverage and cost per success over all attempted trials.
 - Offline single-file HTML report: plain-language summary, glossary, Japanese / English, seven technical views,
   shareable mode, strict CSP.
+- Multi-benchmark experiments (`--benchmark all` or a list) and combined reports over several experiments
+  (`report --last N`), with a benchmark × model table in the summary.
+- Model catalog prices (`models --pricing`) and an estimated cost from them, kept apart from reported cost.
 - `npm run scan:secrets`, `npm run check:pack`, CI on Windows / Linux / macOS × Node 22 / 24 with a Linux
   real-Docker job, Dependabot with a 14-day cooldown.
 

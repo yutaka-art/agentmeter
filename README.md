@@ -14,7 +14,8 @@ AgentMeter は、GitHub Copilot の複数モデルを同一条件で実測し、
 - `results` / `analyze` / `report --report-format json|csv`（オフライン）、`doctor`、`models`、`smoke`。
 - `--adapter mock` と `--plan-only` で、推論なしに計画・パイプラインを確認可能。
 - `npm run scan:secrets`：結果フォルダの秘密情報スキャン。`npm run check:pack`：パッケージ内容とインストールの検査。
-- 実 Copilot での実測は B01（1 モデル）のみ。一般公開は未承認。
+- `--benchmark all`（または `B01,B04` のような列挙）で複数の課題を 1 回の実験にまとめて実行、`report --last N` で複数の実験を 1 つのレポートにまとめて表示（課題 × モデルの表）。
+- 実 Copilot での実測：2026-11-28 のパイロットで 3 モデル（gpt / Claude Sonnet / Claude Haiku）× B01、gpt × B02〜B04。一般公開は未承認。
 
 ### 開発（Node 22 / 24）
 ```sh
@@ -37,8 +38,16 @@ node dist/cli/index.js --help
 
 AgentMeter is a local CLI that measures and compares GitHub Copilot models under identical conditions (code quality, time, tokens, cache, cost and agent behaviour). It aims to make measurement conditions and observed facts transparent, not to promote a model or publish an overall ranking.
 
-**Current state (v0.2.0, pre-release):** four benchmarks (B01 bug fix, B02 feature, B03 refactoring, B04 unit tests with mutation scoring), `run` / `compare` with the Copilot adapter inside the Execution Guard (internal network + allowlist proxy, hardened containers, independent evaluator), offline `results` / `analyze` / `report` (single-file HTML with a plain-language summary), `doctor`, `models`, `smoke`, a mock adapter and `--plan-only`. Live measurement so far: B01 with one model. The package is `private` and is not published; public release requires the gate in [docs/security/release-checklist.md](docs/security/release-checklist.md).
+**Current state (v0.2.0, pre-release):** four benchmarks (B01 bug fix, B02 feature, B03 refactoring, B04 unit tests with mutation scoring), `run` / `compare` with the Copilot adapter inside the Execution Guard (internal network + allowlist proxy, hardened containers, independent evaluator), offline `results` / `analyze` / `report` (single-file HTML with a plain-language summary), `doctor`, `models`, `smoke`, a mock adapter and `--plan-only`. Multi-benchmark runs (`--benchmark all`) and combined reports over several experiments (`report --last N`). Live measurement so far: a 2026-11-28 pilot with three models on B01 and one model on B02–B04. The package is `private` and is not published; public release requires the gate in [docs/security/release-checklist.md](docs/security/release-checklist.md).
 
 Development requires Node.js 22 or 24: `npm ci && npm run check`. User guide: [docs/guide/en.md](docs/guide/en.md). See also [SECURITY.md](SECURITY.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SUPPORT.md](SUPPORT.md).
 
 Documentation policy: Japanese is the primary working language for design documents during pre-release; user-facing documentation will be provided in both Japanese and English before any public preview.
+
+## Trademarks / 商標
+GitHub and GitHub Copilot are trademarks of GitHub, Inc. Model names belong to their respective owners. AgentMeter is an
+independent, unofficial project; it is not affiliated with, sponsored by or endorsed by GitHub, Microsoft or any model
+provider. Measured results describe the stated benchmarks and conditions only.
+
+GitHub および GitHub Copilot は GitHub, Inc. の商標です。各モデル名はそれぞれの権利者に帰属します。AgentMeter は独立した非公式プロジェクトで、
+GitHub・Microsoft・各モデル提供者とは提携・後援・推奨の関係にありません。計測結果は、記載した課題と条件の下での結果にすぎません。

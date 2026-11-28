@@ -23,6 +23,8 @@ import { emitJson, progress } from '../output.js';
 import { createCopilotAdapter, createEvaluator, createGuard, createMockAdapter, openRepository } from '../wiring.js';
 import { int, outputOptions, parseCommand, str } from './common.js';
 import { renderSummaryText } from './offline.js';
+import { scenarioMatrix } from '../../infrastructure/reporting/view-model.js';
+import { table } from '../output.js';
 
 const RUN_OPTIONS = {
   benchmark: { type: 'string' },
@@ -84,8 +86,11 @@ export async function experimentCommand(kind: 'run' | 'compare', args: readonly 
   const models = (values.model as string[] | undefined) ?? [];
   if (kind === 'run' && models.length !== 1) throw new UsageError('run requires exactly one --model');
   if (kind === 'compare' && models.length < 2) throw new UsageError('compare requires at least two --model options');
-  const benchmark = str(values, 'benchmark');
-  if (benchmark === undefined) throw new UsageError('--benchmark is required (see: agentmeter benchmarks)');
+  const benchmarkArg = str(values, 'benchmark');
+  if (benchmarkArg === undefined) throw new UsageError('--benchmark is required (see: agentmeter benchmarks)');
+  const allIds = (await readdir(ctx.paths.benchmarks)).filter((n) => /^B[0-9]{2}$/.test(n)).sort();
+  const benchmarks = benchmarkArg === 'all' ? allIds : benchmarkArg.split(',').map((b) => b.trim());
+  if (benchmarks.length === 0 || new Set(benchmarks).size !== benchmarks.length) throw new UsageError('--benchmark must list distinct benchmark ids, or be "all"');
   const planOnly = values['plan-only'] === true;
   if (adapterId === 'copilot' && !planOnly && values['accept-risk'] !== true) {
     throw new UsageError('live runs consume Copilot quota and run a coding agent; pass --accept-risk on the command line for this run');
@@ -95,11 +100,14 @@ export async function experimentCommand(kind: 'run' | 'compare', args: readonly 
   const seed = str(values, 'seed') === undefined ? (strategy === 'balanced' || strategy === 'random' ? Math.floor(Math.random() * 2 ** 31) : null) : int(values, 'seed', 0, 0, 4294967295);
   const trials = int(values, 'trials', kind === 'compare' ? 3 : 1, 1, 20);
   const requireUsage = values['require-usage'] === true;
-  const scenarioDefaults = await scenarioRuntime(ctx, benchmark);
-  // Defaults come from the scenario definition so the plan records what the engine really uses.
-  const timeoutSeconds = int(values, 'timeout', scenarioDefaults.definition.timeoutSeconds, 1, 3600);
-  const evaluationTimeoutSeconds = int(values, 'evaluation-timeout', scenarioDefaults.evaluationTimeoutSeconds, 1, 3600);
-  const runtime: ScenarioRuntime = { ...scenarioDefaults, evaluationTimeoutSeconds };
+  const loaded = await Promise.all(benchmarks.map((b) => scenarioRuntime(ctx, b)));
+  // Defaults come from the scenario definitions so the plan records what the engine really uses;
+  // with several benchmarks the agent timeout is the largest one (the same limit for every model).
+  const timeoutSeconds = int(values, 'timeout', Math.max(...loaded.map((s) => s.definition.timeoutSeconds)), 1, 3600);
+  const evalOverride = str(values, 'evaluation-timeout') === undefined ? null : int(values, 'evaluation-timeout', 60, 1, 3600);
+  const runtimes: ScenarioRuntime[] = loaded.map((s) => ({ ...s, evaluationTimeoutSeconds: evalOverride ?? s.evaluationTimeoutSeconds }));
+  const evaluationTimeoutSeconds = Math.max(...runtimes.map((r) => r.evaluationTimeoutSeconds));
+  const slug = benchmarks.length === 1 ? (benchmarks[0] as string).toLowerCase() : benchmarkArg === 'all' ? 'all' : 'multi';
   const budget = parseBudget(str(values, 'budget'));
 
   const guard = createGuard();
@@ -118,9 +126,9 @@ export async function experimentCommand(kind: 'run' | 'compare', args: readonly 
     const available: readonly ModelInfo[] = await adapter.listModels(ctx.signal);
     const now = ctx.now();
     const origin = adapterId === 'mock' ? 'mock' : 'live';
-    const experimentId = `exp-${now.replace(/[-:.TZ]/g, '').slice(0, 14)}-${benchmark.toLowerCase()}-${Math.random().toString(16).slice(2, 8)}`;
+    const experimentId = `exp-${now.replace(/[-:.TZ]/g, '').slice(0, 14)}-${slug}-${Math.random().toString(16).slice(2, 8)}`;
     const modelSnapshot: ModelSnapshot = { kind: 'agentmeter.model-snapshot', schemaVersion: 1, experimentId, capturedAt: now, origin, models: available };
-    const scenarioSnapshot: ScenarioSnapshot = { kind: 'agentmeter.scenario-snapshot', schemaVersion: 1, experimentId, capturedAt: now, origin, scenarios: [runtime.definition] };
+    const scenarioSnapshot: ScenarioSnapshot = { kind: 'agentmeter.scenario-snapshot', schemaVersion: 1, experimentId, capturedAt: now, origin, scenarios: runtimes.map((r) => r.definition) };
     let plan;
     try {
       plan = createPlan({
@@ -128,7 +136,7 @@ export async function experimentCommand(kind: 'run' | 'compare', args: readonly 
         createdAt: now,
         models: available,
         configurations: models.map((modelId) => ({ modelId, effort: null })),
-        scenarioIds: [benchmark],
+        scenarioIds: benchmarks,
         trials,
         strategy,
         seed,
@@ -156,7 +164,7 @@ export async function experimentCommand(kind: 'run' | 'compare', args: readonly 
         environment: { platform, arch, nodeVersion: process.version, adapter: adapterId, sdkVersion: adapterId === 'copilot' ? '2.0.1' : null },
         models: modelSnapshot,
         scenarioSnapshot,
-        scenarios: new Map([[benchmark, runtime]]),
+        scenarios: new Map(runtimes.map((r) => [r.definition.scenarioId, r])),
       },
       ctx.signal,
     );
@@ -170,6 +178,12 @@ export async function experimentCommand(kind: 'run' | 'compare', args: readonly 
     if (out.format === 'json') emitJson(ctx.io, { run: run.summary, summary });
     else {
       ctx.io.stdout(renderSummaryText(summary));
+      if (plan.scenarioIds.length > 1) {
+        const cells = scenarioMatrix(run.records, cost);
+        ctx.io.stdout(`
+By benchmark:
+${table(['BENCHMARK', 'MODEL', 'PASSED', 'MEDIAN_AGENT_S', 'COST_AIU'], cells.map((c) => [c.scenarioId, c.modelId, `${c.passed}/${c.eligible}`, c.medianAgentSeconds === null ? '-' : String(c.medianAgentSeconds), c.totalCost?.aiu ?? '-']))}`);
+      }
       if (run.summary.abortReason !== null) ctx.io.stdout(`Stopped early: ${run.summary.abortReason} (${run.summary.notStarted} trial(s) not started).\n`);
     }
     return exitCodeFor(run, requireUsage);

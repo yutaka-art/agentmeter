@@ -19,3 +19,5 @@ cli-reference.md（ADR 079〜089 の範囲）に基づく。
 | L-13 | `--timeout` / `--evaluation-timeout` の既定値を各課題の定義値（B01 120/60 秒、B02〜B04 180/180 秒など）にする。cli-reference の固定既定値（120 / 60）からの変更。指定時はその値を plan と engine の両方に使う | 従来は agent が plan 値（120 秒固定）、評価が課題定義値を使い、plan の記録と実際がずれていた。B02〜B04 は 180 秒前提 | 提案（2026-11-27、実測準備で発見） |
 
 実測：unit 211件（pass 210 / skip 1）、実 Docker 36件 pass（doctor・mock run の end-to-end を含む）。compiled CLI で benchmarks / doctor（mock・copilot）/ results / analyze を確認、残存コンテナ 0。
+
+| L-14 | `--benchmark` に `all` または `B01,B04` のような列挙を許可し、1 回の実験で複数課題を実行。エージェントの制限時間は選んだ課題の最大値（全モデル同じ）、評価の制限時間は課題ごと。1 実験 20 試行の上限は変更しない（4 課題 × 3 モデル × 3 回は課題ごとの compare で行う）。複数課題のときは課題別の表も出力 | 1 コマンドで全課題を試せる。承認済みの試行上限は維持 | 提案（2026-11-28） |
