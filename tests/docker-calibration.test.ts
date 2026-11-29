@@ -62,6 +62,24 @@ describe('B01 calibration (real evaluator, opt-in)', { skip: ENABLED ? false : '
   });
 });
 
+describe('B05 / B06 calibration (same hidden tests as B01, real evaluator, opt-in)', { skip: ENABLED ? false : 'set AGENTMETER_DOCKER_TESTS=1 to run' }, () => {
+  before(async () => {
+    sources = await loadHarnessSources(resolve(REPO_ROOT, 'sandbox'));
+  });
+  for (const id of ['B05', 'B06']) {
+    it(`${id}: original fails, reference passes 12/12`, async () => {
+      const s = await loadScenario(resolve(REPO_ROOT, 'benchmarks'), id);
+      const evalWith = (content: Buffer) =>
+        runEvaluation(guard, sources, { image: IMAGE, candidate: [{ path: 'src/tasks.mjs', content }], tests: s.evaluationTests, expectedTests: s.expectedTests, deadlineMs: s.evaluationTimeoutSeconds * 1000 }, new AbortController().signal);
+      const original = s.fixture.find((f) => f.path === 'src/tasks.mjs');
+      assert.ok(original);
+      assert.equal((await evalWith(original.content)).status, 'failed');
+      const reference = await evalWith(await readFile(resolve(REPO_ROOT, 'benchmarks', id, 'calibration', 'reference.mjs')));
+      assert.deepEqual([reference.status, reference.passed], ['passed', 12], reference.reason ?? '');
+    });
+  }
+});
+
 describe('B02 (draft) calibration (real evaluator, opt-in)', { skip: ENABLED ? false : 'set AGENTMETER_DOCKER_TESTS=1 to run' }, () => {
   let b02: LoadedScenario;
   const file = (name: string) => readFile(resolve(REPO_ROOT, 'benchmarks', 'B02', 'calibration', name));

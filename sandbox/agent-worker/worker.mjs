@@ -287,6 +287,7 @@ async function coding(sdk, token, request) {
     result.builtinTools = builtin;
     result.availableTools = availableTools;
     result.events.push({ at: new Date().toISOString(), type: 'agentmeter.tools', data: { builtinTools: builtin, availableTools } });
+    result.events.push({ at: new Date().toISOString(), type: 'agentmeter.context', data: { customInstructions: request.agentContext?.customInstructions === true, skills: request.agentContext?.skills === true } });
     session = await withTimeout(
       client.createSession({
         model: request.model,
@@ -295,10 +296,12 @@ async function coding(sdk, token, request) {
         state: { memory: { enabled: false }, enableCrossSessionStore: false, skipEmbeddingRetrieval: true, embeddingCacheStorage: 'in-memory' },
         github: { telemetryEnabled: false },
         mcp: { oauthTokenStorage: 'in-memory' },
-        instructions: { skipCustomInstructions: true, onDemandDiscovery: false },
+        // Repository context is off unless the scenario turns it on (B05 / B06). Only the workspace
+        // copy of the trusted fixture is visible; HOME is an empty temporary directory.
+        instructions: { skipCustomInstructions: request.agentContext?.customInstructions !== true, onDemandDiscovery: false },
         hooks: { enableRepositoryHooks: false },
         git: { enableHostGitOperations: false },
-        skills: { enabled: false },
+        skills: request.agentContext?.skills === true ? { enabled: true, directories: ['.github/skills'], includedBuiltinSkills: [] } : { enabled: false },
         agents: { localDiscoveryOnly: true },
         permissions: {
           onRequest: (permissionRequest) => {

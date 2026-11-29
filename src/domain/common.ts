@@ -51,8 +51,12 @@ const SAFE_SEGMENT = /^[A-Za-z0-9_-](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?$/;
  * backslashes, empty, `.`/`..`, dot-prefixed and dot-suffixed segments (Windows strips trailing dots).
  * Must stay equivalent to the schema pattern `safeRelativePath` in schemas/common.schema.json.
  * Windows reserved device names are handled by the storage layer (STEP 05-07).
+ * One exception: a leading `.github/` directory (repository context for B05 / B06: custom
+ * instructions and skills). No other dot-prefixed segment is accepted.
  */
 export function isSafeRelativePath(path: string): boolean {
   if (path.length === 0 || path.length > 255) return false;
-  return path.split('/').every((segment) => SAFE_SEGMENT.test(segment));
+  const segments = path.split('/');
+  const rest = segments[0] === '.github' && segments.length > 1 ? segments.slice(1) : segments;
+  return rest.every((segment) => SAFE_SEGMENT.test(segment));
 }

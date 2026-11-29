@@ -72,7 +72,7 @@ describe('offline commands', () => {
     assert.equal(text.code, 0);
     assert.match(text.stdout, /B01\s+bug-fix/);
     const json = JSON.parse((await invoke(['benchmarks', '--format', 'json', '--category', 'bug-fix'])).stdout) as { benchmarks: { scenarioId: string; expectedTests: number }[] };
-    assert.deepEqual(json.benchmarks.map((b) => [b.scenarioId, b.expectedTests]), [['B01', 12]]);
+    assert.deepEqual(json.benchmarks.map((b) => [b.scenarioId, b.expectedTests]), [['B01', 12], ['B05', 12], ['B06', 12]]);
     const feature = JSON.parse((await invoke(['benchmarks', '--format', 'json', '--category', 'feature'])).stdout) as { benchmarks: { scenarioId: string; scenarioVersion: string; expectedTests: number }[] };
     assert.deepEqual(feature.benchmarks.map((x) => [x.scenarioId, x.scenarioVersion, x.expectedTests]), [['B02', '1.0.0', 28]]);
     const unit = JSON.parse((await invoke(['benchmarks', '--format', 'json', '--category', 'unit-test'])).stdout) as { benchmarks: { scenarioId: string; mutants: number | null }[] };
@@ -137,8 +137,8 @@ describe('experiment commands (no Docker needed)', () => {
     const all = await invoke(['compare', '--benchmark', 'all', '--model', 'mock-model-a', '--model', 'mock-model-b', '--adapter', 'mock', '--plan-only', '--trials', '1', '--seed', '3', '--format', 'json']);
     assert.equal(all.code, 0, all.stderr);
     const plan = JSON.parse(all.stdout) as { scenarioIds: string[]; trials: { scenarioId: string }[]; settings: { timeoutSeconds: number } };
-    assert.deepEqual(plan.scenarioIds, ['B01', 'B02', 'B03', 'B04']);
-    assert.equal(plan.trials.length, 8);
+    assert.deepEqual(plan.scenarioIds, ['B01', 'B02', 'B03', 'B04', 'B05', 'B06']);
+    assert.equal(plan.trials.length, 12);
     assert.equal(plan.settings.timeoutSeconds, 180, 'largest scenario timeout');
     const pair = await invoke(['run', '--benchmark', 'B01,B04', '--model', 'mock-model-a', '--adapter', 'mock', '--plan-only', '--format', 'json']);
     assert.deepEqual((JSON.parse(pair.stdout) as { scenarioIds: string[] }).scenarioIds, ['B01', 'B04']);

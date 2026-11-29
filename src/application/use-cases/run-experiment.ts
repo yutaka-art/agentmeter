@@ -1,4 +1,5 @@
 import { isObserved, missing, observed } from '../../domain/common.js';
+import type { AgentContext } from '../../ports/session/agent-session.js';
 import type { Observed, Origin } from '../../domain/common.js';
 import type { ExperimentRecords, TrialRecords } from '../../domain/benchmark/consistency.js';
 import type { ExperimentEnvironment, ExperimentManifest, ExperimentStatus } from '../../domain/benchmark/manifest.js';
@@ -40,6 +41,8 @@ export interface ScenarioRuntime {
   readonly readablePaths: readonly string[];
   /** Mutation-testing configuration (B04); trusted, never shown to the agent. */
   readonly mutation?: MutationConfig | undefined;
+  /** Repository context (custom instructions / skills) the agent may load; absent = both off. */
+  readonly agentContext?: AgentContext | undefined;
 }
 
 export interface EngineDependencies {
@@ -273,7 +276,11 @@ async function runTrial(deps: EngineDependencies, input: RunExperimentInput, pla
     const endAgent = span();
     try {
       outcome = await session.execute(
-        { prompt: scenario.prompt, workspacePolicy: { allowedPaths: scenario.definition.allowedPaths, readablePaths: scenario.readablePaths } },
+        {
+          prompt: scenario.prompt,
+          workspacePolicy: { allowedPaths: scenario.definition.allowedPaths, readablePaths: scenario.readablePaths },
+          ...(scenario.agentContext === undefined ? {} : { agentContext: scenario.agentContext }),
+        },
         signal,
       );
       execution = withReason(outcome.status, outcome.reason);

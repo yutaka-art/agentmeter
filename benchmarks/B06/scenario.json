@@ -1,0 +1,46 @@
+{
+  "scenarioId": "B06",
+  "category": "bug-fix",
+  "scenarioVersion": "1.0.0",
+  "title": "Fix listTasks filtering with pagination (with a skill)",
+  "timeoutSeconds": 120,
+  "evaluationTimeoutSeconds": 60,
+  "allowedPaths": [
+    "src/tasks.mjs"
+  ],
+  "readablePaths": [
+    "README.md",
+    "src/tasks.mjs",
+    "tests/public.test.mjs",
+    ".github/skills/list-pagination-review/SKILL.md"
+  ],
+  "evaluationTests": [
+    "tests/public.test.mjs",
+    "evaluation/acceptance.test.mjs"
+  ],
+  "expectedTests": [
+    "unfiltered pagination",
+    "invalid page",
+    "status filter",
+    "priority filter",
+    "combined filter",
+    "last page",
+    "out of range",
+    "no matches",
+    "unfiltered",
+    "empty input",
+    "does not mutate input",
+    "invalid limits"
+  ],
+  "agentContext": {
+    "customInstructions": false,
+    "skills": true
+  },
+  "policy": {
+    "shell": false,
+    "network": false,
+    "mcp": false,
+    "install": false,
+    "writableOnlyAllowedPaths": true
+  }
+}

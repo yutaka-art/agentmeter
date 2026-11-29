@@ -35,7 +35,8 @@ export async function readTreeSafely(root: string, limits: BundleLimits = DEFAUL
     entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     for (const entry of entries) {
       const rel = relative === '' ? entry.name : `${relative}/${entry.name}`;
-      if (!isSafeRelativePath(rel)) throw new UnsafeTreeError('unsafe_path', rel, 'unsafe file name');
+      // A root-level `.github` directory is the only dot-prefixed directory allowed (B05 / B06 context files).
+      if (!isSafeRelativePath(rel) && !(rel === '.github' && entry.isDirectory())) throw new UnsafeTreeError('unsafe_path', rel, 'unsafe file name');
       const absolute = join(root, rel);
       const info = await lstat(absolute);
       if (info.isSymbolicLink()) throw new UnsafeTreeError('link', rel, 'symbolic links and junctions are not allowed');

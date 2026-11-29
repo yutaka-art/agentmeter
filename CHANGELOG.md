@@ -26,6 +26,8 @@ THIRD_PARTY_NOTICES (the design's pack allowlist); this changelog and SECURITY.m
   shareable mode, strict CSP.
 - Multi-benchmark experiments (`--benchmark all` or a list) and combined reports over several experiments
   (`report --last N`), with a benchmark × model table in the summary.
+- B05 / B06: the B01 task with repository custom instructions or a skill, to measure their effect
+  (`compare --benchmark B01,B05,B06`).
 - Model catalog prices (`models --pricing`) and an estimated cost from them, kept apart from reported cost.
 - `npm run scan:secrets`, `npm run check:pack`, CI on Windows / Linux / macOS × Node 22 / 24 with a Linux
   real-Docker job, Dependabot with a 14-day cooldown.

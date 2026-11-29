@@ -8,7 +8,7 @@
 AgentMeter は、GitHub Copilot の複数モデルを同一条件で実測し、コード品質・時間・トークン・キャッシュ・利用コスト・エージェント挙動を比較するためのローカル CLI です。特定モデルの宣伝や総合ランキングではなく、測定条件と観測事実を透明にすることを目的とします。
 
 ### 現在できること（v0.2.0 開発中）
-- 4 つの課題：B01 バグ修正、B02 機能追加、B03 リファクタリング、B04 テスト作成（mutation 評価）。`agentmeter benchmarks` で一覧。
+- 課題：B01 バグ修正、B02 機能追加、B03 リファクタリング、B04 テスト作成（mutation 評価）、B05 / B06（B01 に Custom Instructions / Skill を加えた条件比較用）。`agentmeter benchmarks` で一覧。
 - `agentmeter run|compare --benchmark Bxx --model <id> --adapter copilot --accept-risk`：Copilot を Execution Guard（内部ネットワーク + allowlist proxy、非 root / read-only、workspace 限定の権限）の下で動かし、隔離された評価コンテナの隠しテストで合否を判定。結果は `agentmeter-results/` に保存。PAT は非表示プロンプトでのみ入力（[PAT の扱い](docs/security/pat-guide.md)）。
 - `agentmeter report --latest [--shareable]`：1 ファイルのオフライン HTML レポート。最初の画面は平易な「まとめ」（成功率、成功 1 回あたりのコスト、作業時間）、用語集、日本語 / English 切替。
 - `results` / `analyze` / `report --report-format json|csv`（オフライン）、`doctor`、`models`、`smoke`。

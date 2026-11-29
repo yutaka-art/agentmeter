@@ -107,3 +107,38 @@ describe('scenario hashing and validation', () => {
     assert.equal(canonicalJson({ b: 1, a: { d: [2, { f: 1, e: 0 }], c: null } }), '{"a":{"c":null,"d":[2,{"e":0,"f":1}]},"b":1}');
   });
 });
+
+describe('repository context scenarios (B05 custom instructions, B06 skill)', () => {
+  it('load the context files as read-only fixture files and record the condition in the policy hash', async () => {
+    const b01 = await loadScenario(BENCHMARKS, 'B01');
+    const b05 = await loadScenario(BENCHMARKS, 'B05');
+    const b06 = await loadScenario(BENCHMARKS, 'B06');
+    assert.equal(b01.agentContext, undefined);
+    assert.deepEqual(b05.agentContext, { customInstructions: true, skills: false });
+    assert.deepEqual(b06.agentContext, { customInstructions: false, skills: true });
+    assert.ok(b05.fixture.some((f) => f.path === '.github/copilot-instructions.md'));
+    assert.ok(b06.fixture.some((f) => f.path === '.github/skills/list-pagination-review/SKILL.md'));
+    assert.deepEqual(b05.expectedTests, b01.expectedTests, 'same hidden tests as B01');
+    assert.notEqual(b05.definition.hashes.policy, b01.definition.hashes.policy);
+    assert.deepEqual(b05.definition.allowedPaths, ['src/tasks.mjs']);
+  });
+
+  it('rejects context files without agentContext, missing files and writable context files', async () => {
+    const variants: [string, (raw: Record<string, unknown>) => void][] = [
+      ['no-context-key', (raw) => { delete raw.agentContext; }],
+      ['skills-without-file', (raw) => { raw.agentContext = { customInstructions: true, skills: true }; }],
+      ['bad-shape', (raw) => { raw.agentContext = { customInstructions: 'yes', skills: false }; }],
+      ['writable', (raw) => { raw.allowedPaths = ['src/tasks.mjs', '.github/copilot-instructions.md']; }],
+    ];
+    for (const [name, mutate] of variants) {
+      const root = await mkdtemp(join(tmpdir(), `agentmeter-b05-${name}-`));
+      await cp(join(BENCHMARKS, 'B05'), join(root, 'B05'), { recursive: true });
+      const p = join(root, 'B05', 'scenario.json');
+      const raw = JSON.parse(await readFile(p, 'utf8')) as Record<string, unknown>;
+      mutate(raw);
+      await writeFile(p, JSON.stringify(raw));
+      await assert.rejects(loadScenario(root, 'B05'), ScenarioError, name);
+    }
+  });
+});
+

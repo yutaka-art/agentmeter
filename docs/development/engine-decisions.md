@@ -72,3 +72,11 @@ benchmark-engine.md（ADR 036〜047 の範囲）、scenario-design.md（ADR 048�
 |---|---|---|---|
 | E-32 | B03 を 1.1.0 に更新：隠しテスト「filterTasks empty filter returns all」は filter を明示して呼ぶ。live の成果物（filter を必須引数にした正しいリファクタリング）を校正ケース `required-filter.ts`（24/24 PASS）として追加 | prompt は `filterTasks(tasks, filter)` とだけ指定しており、filter 省略を要求していない。仕様外の挙動で不合格にしていた（live パイロット、docs/evidence/live-pilot-2026-11-28.md） | 提案（2026-11-28） |
 
+## 2026-11-29 Custom Instructions / Skills の効果測定（Owner 指示：12/18 登壇のデモ用）
+| # | 判断 | 理由 | 状態 |
+|---|---|---|---|
+| E-33 | 条件の違いは「別の宿題」として表す：B05 = B01 ＋ `.github/copilot-instructions.md`、B06 = B01 ＋ `.github/skills/list-pagination-review/SKILL.md`。課題・プロンプト・隠しテスト・合格条件は B01 と同じ。scenario.json の任意キー `agentContext`（customInstructions / skills）で指定し、policy hash に含める | plan / 結果の schema を変えずに条件を記録でき、`compare --benchmark B01,B05,B06` の 1 実験で課題 × モデルの表として比べられる | Owner 指示（2026-11-29） |
+| E-34 | Agent Worker の createSession：agentContext があるときだけ `instructions.skipCustomInstructions: false`、skills は `{ enabled: true, directories: ['.github/skills'], includedBuiltinSkills: [] }`。それ以外（ツール制限、権限、通信制限、hooks・memory・git 無効）は変更しない。HOME は空の一時ディレクトリのまま | 宿題に同梱した信頼済みファイルだけを読み込ませ、他の条件をそろえる | Owner 指示 |
+| E-35 | パス規則の例外：先頭の `.github/` ディレクトリだけ、ドット始まりを許可（host の安全パス、schema の safeRelativePath、worker の workspace 判定・書き出し）。それ以外のドット始まりは従来どおり拒否。`.github` 配下は allowedPaths に入れられない（loader で拒否）ため、AI は読めるが書き換えられない | Custom Instructions / Skills の標準の置き場所が `.github/`。例外を 1 つに限定 | Owner 指示 |
+
+未確認：SDK が実際に instructions / skills を読み込んだことは live でのみ確認できる（入力トークン数の増加で間接確認）。Owner の live 実行で確認する。

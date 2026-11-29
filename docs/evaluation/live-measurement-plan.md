@@ -82,3 +82,13 @@ node dist/cli/index.js report --latest --report-format html --shareable
 - あるモデルだけ AgentMeter 側の理由（ツール名の違いなど）で動かない場合：そのモデルを差し替えるか、2 モデル比較に縮小する。失敗を「モデルの能力」として発表しない。
 - 時間・利用量が足りない場合：B01 と B04 の 2 課題に絞る（バグ修正とテスト作成で性質が違い、話として成立する）。
 - live がまったく使えない場合：product-vision の縮退方針どおり、live B01（2026-11-26、12/12 PASSED）と mock のデモ、安全設計の説明で構成する。
+
+## 4. 登壇デモ用：Custom Instructions / Skills の効果（2026-11-29 追加）
+B01 と、同じ宿題に Custom Instructions を足した B05、Skill を足した B06 を 1 つの実験で比べる（6 試行、10 分前後）。
+```powershell
+node dist/cli/index.js compare --benchmark B01,B05,B06 --model gpt-6.2-sol --model claude-haiku-5.5 --trials 1 --require-usage --budget nano_aiu:30000000000 --adapter copilot --accept-risk
+node dist/cli/index.js report --latest --report-format html
+```
+- 出力の「By benchmark」と、レポートの「課題ごとの結果」で、合否・時間・クレジットを B01 と比べる。
+- Custom Instructions が読み込まれていれば、B05 は入力トークン（＝クレジット）が増える一方、作業時間や試行錯誤が減る可能性がある。逆の結果も「分かったこと」として扱う。
+

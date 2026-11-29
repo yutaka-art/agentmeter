@@ -75,4 +75,31 @@ describe('agent worker coding policy (real container, opt-in)', { skip }, () => 
     );
     assert.deepEqual(await guard.listManagedContainers(), []);
   });
+
+  it('B05: context files under .github are readable but never writable, and export cleanly', async () => {
+    const guard = new DockerExecutionGuard({ runner: new DockerCliRunner() });
+    const scenario = await loadScenario(resolve(REPO_ROOT, 'benchmarks'), 'B05');
+    const cases = [
+      { kind: 'read', path: '.github/copilot-instructions.md' },
+      { kind: 'write', fileName: '.github/copilot-instructions.md' },
+      { kind: 'read', path: '.git/config' },
+      { kind: 'write', fileName: '/tmp/workspace/src/tasks.mjs' },
+    ];
+    const stdin = JSON.stringify({
+      mode: 'coding-selftest',
+      token: null,
+      allowedPaths: scenario.definition.allowedPaths,
+      readablePaths: scenario.readablePaths,
+      files: scenario.fixture.map((f) => ({ path: f.path, contentBase64: f.content.toString('base64') })),
+      cases,
+    });
+    const result = await guard.run({ role: 'agent', image: imageId() ?? '', command: ['node', '/opt/agentmeter-worker/worker.mjs'], stdin, deadlineMs: 60_000 }, new AbortController().signal);
+    assert.deepEqual(result.exit, { kind: 'exited', code: 0 }, result.stderr.text);
+    const facts = JSON.parse(result.stdout.text) as { selftest: { decisions: { allow: boolean }[]; export: { files: { path: string }[]; issues: { code: string; path: string }[] } } };
+    assert.deepEqual(facts.selftest.decisions.map((d) => d.allow), [true, false, false, true]);
+    assert.ok(facts.selftest.export.files.some((f) => f.path === '.github/copilot-instructions.md'));
+    assert.deepEqual(facts.selftest.export.issues.filter((i) => i.code === 'unsafe_path'), []);
+    assert.deepEqual(await guard.listManagedContainers(), []);
+  });
 });
+

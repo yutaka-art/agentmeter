@@ -1,0 +1,1 @@
+Investigate and fix incorrect items and totalCount when filters and pagination are combined in listTasks. Preserve the documented public API and existing behavior. Modify only src/tasks.mjs. Do not edit tests, use shell commands, access external files, or install dependencies. Read the fixture README and source, then edit the source file directly.

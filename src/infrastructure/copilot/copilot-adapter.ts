@@ -228,6 +228,7 @@ class CopilotSession implements AgentSession {
         files,
         allowedPaths: request.workspacePolicy?.allowedPaths ?? [],
         readablePaths: request.workspacePolicy?.readablePaths ?? [],
+        agentContext: { customInstructions: request.agentContext?.customInstructions === true, skills: request.agentContext?.skills === true },
         timeoutMs: this.#config.timeoutMs,
       },
       true,

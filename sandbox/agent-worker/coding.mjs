@@ -37,7 +37,11 @@ const MAX_EXPORT_BYTES = 2 * 1024 * 1024;
 const MAX_EXPORT_FILES = 200;
 
 export function isSafeRelative(rel) {
-  return typeof rel === 'string' && rel.length > 0 && rel.length <= 255 && rel.split('/').every((s) => SAFE_SEGMENT.test(s));
+  if (typeof rel !== 'string' || rel.length === 0 || rel.length > 255) return false;
+  const segments = rel.split('/');
+  // Same rule as the host: only a leading `.github/` directory may start with a dot (B05 / B06 context files).
+  const rest = segments[0] === '.github' && segments.length > 1 ? segments.slice(1) : segments;
+  return rest.every((s) => SAFE_SEGMENT.test(s));
 }
 
 /**
@@ -156,7 +160,7 @@ export function exportWorkspace(root = WORKSPACE) {
       const rel = prefix === '' ? name : `${prefix}/${name}`;
       const full = join(dir, name);
       const info = lstatSync(full);
-      if (!isSafeRelative(rel)) issues.push({ code: 'unsafe_path', path: null });
+      if (!isSafeRelative(rel) && !(rel === '.github' && info.isDirectory())) issues.push({ code: 'unsafe_path', path: null });
       else if (info.isSymbolicLink()) issues.push({ code: 'link', path: rel });
       else if (info.isDirectory()) walk(full, rel);
       else if (!info.isFile()) issues.push({ code: 'special_file', path: rel });

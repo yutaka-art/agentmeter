@@ -130,6 +130,7 @@ describe('Copilot adapter (fake worker container)', () => {
     assert.equal(stdin.token, TOKEN);
     assert.deepEqual(stdin.allowedPaths, ['src/tasks.mjs']);
     assert.equal(stdin.effort, null);
+    assert.deepEqual(stdin.agentContext, { customInstructions: false, skills: false }, 'repository context is off unless the scenario turns it on');
     assert.deepEqual(gateways.map((g) => g.closed), [1]);
     assert.equal(JSON.stringify(run.records).includes(TOKEN), false, 'no record may contain the credential');
   });

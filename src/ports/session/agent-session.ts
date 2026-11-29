@@ -30,6 +30,17 @@ export interface ExecutionRequest {
    * Adapters must enforce it at their boundary; the host re-checks the export independently.
    */
   readonly workspacePolicy?: { readonly allowedPaths: readonly string[]; readonly readablePaths: readonly string[] };
+  /**
+   * Repository context the agent may load, as defined by the scenario (trusted fixture files only):
+   * custom instructions (`.github/copilot-instructions.md`) and skills (`.github/skills/<name>/SKILL.md`).
+   * Absent = both off, which is the default measurement condition.
+   */
+  readonly agentContext?: AgentContext;
+}
+
+export interface AgentContext {
+  readonly customInstructions: boolean;
+  readonly skills: boolean;
 }
 
 export interface ExecutionOutcome {

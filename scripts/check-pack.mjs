@@ -66,7 +66,7 @@ if (process.argv.includes('--install')) {
     const help = spawnSync(process.execPath, [bin, '--help'], { encoding: 'utf8' });
     if (help.status !== 0) throw new Error('installed CLI --help failed');
     const benchmarks = spawnSync(process.execPath, [bin, 'benchmarks', '--format', 'json'], { encoding: 'utf8', cwd: project });
-    if (benchmarks.status !== 0 || JSON.parse(benchmarks.stdout).benchmarks.length !== 4) throw new Error(`installed CLI benchmarks failed: ${benchmarks.stdout}${benchmarks.stderr}`);
+    if (benchmarks.status !== 0 || JSON.parse(benchmarks.stdout).benchmarks.length < 4) throw new Error(`installed CLI benchmarks failed: ${benchmarks.stdout}${benchmarks.stderr}`);
     process.stdout.write(`install check OK: ${packed.filename} installs and runs (--version, --help, benchmarks)\n`);
   } finally {
     rmSync(work, { recursive: true, force: true });

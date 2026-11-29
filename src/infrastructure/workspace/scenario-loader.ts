@@ -36,6 +36,8 @@ export interface LoadedScenario {
   readonly policy: ScenarioPolicy;
   /** Present for mutation-testing scenarios (B04). */
   readonly mutation?: LoadedMutation;
+  /** Repository context the agent may load (custom instructions / skills); absent = both off. */
+  readonly agentContext?: { readonly customInstructions: boolean; readonly skills: boolean };
 }
 
 export interface LoadedMutation {
@@ -90,7 +92,7 @@ export async function loadScenario(benchmarksDir: string, scenarioId: string): P
   if (!/^B[0-9]{2}$/.test(scenarioId)) throw new ScenarioError('invalid scenario id');
   const dir = join(benchmarksDir, scenarioId);
   const raw = JSON.parse(await readFile(join(dir, 'scenario.json'), 'utf8')) as Record<string, unknown>;
-  const keys = Object.keys(raw).filter((k) => k !== 'mutation').sort();
+  const keys = Object.keys(raw).filter((k) => k !== 'mutation' && k !== 'agentContext').sort();
   if (JSON.stringify(keys) !== JSON.stringify(SCENARIO_KEYS)) throw new ScenarioError('scenario.json has unexpected or missing keys');
   const isMutation = raw.mutation !== undefined;
   if (raw.scenarioId !== scenarioId) throw new ScenarioError('scenarioId does not match its directory');
@@ -171,6 +173,22 @@ export async function loadScenario(benchmarksDir: string, scenarioId: string): P
     mutation = { targetPath, original: original.content, candidateTests, mutants, equivalents, minKillRate: m.minKillRate, perRunTimeoutMs: perRunTimeoutSeconds * 1000 };
   }
 
+  let agentContext: { customInstructions: boolean; skills: boolean } | undefined;
+  if (raw.agentContext !== undefined) {
+    const a = raw.agentContext as Record<string, unknown>;
+    if (typeof a !== 'object' || JSON.stringify(Object.keys(a).sort()) !== JSON.stringify(['customInstructions', 'skills']) || typeof a.customInstructions !== 'boolean' || typeof a.skills !== 'boolean') {
+      throw new ScenarioError('agentContext must be { customInstructions: boolean, skills: boolean }');
+    }
+    if (a.customInstructions && !fixturePaths.has('.github/copilot-instructions.md')) throw new ScenarioError('customInstructions needs fixture/.github/copilot-instructions.md');
+    const skillFiles = [...fixturePaths].filter((path) => /^\.github\/skills\/[A-Za-z0-9_-]+\/SKILL\.md$/.test(path));
+    if (a.skills && skillFiles.length === 0) throw new ScenarioError('skills needs fixture/.github/skills/<name>/SKILL.md');
+    const contextFiles = [...fixturePaths].filter((path) => path.startsWith('.github/'));
+    if (contextFiles.some((path) => allowedPaths.includes(path))) throw new ScenarioError('agent context files must not be writable by the agent');
+    agentContext = { customInstructions: a.customInstructions, skills: a.skills };
+  } else if ([...fixturePaths].some((path) => path.startsWith('.github/'))) {
+    throw new ScenarioError('fixture/.github is only allowed together with agentContext');
+  }
+
   const fixtureDigests = digestBundle(fixture);
   const definition: ScenarioDefinition = {
     scenarioId,
@@ -184,7 +202,7 @@ export async function loadScenario(benchmarksDir: string, scenarioId: string): P
       evaluator: sha256(
         `${listingHash(digestBundle(evaluationTests))}${canonicalJson(expectedTests)}${mutation === undefined ? '' : canonicalJson({ ...raw.mutation as object, contents: [...mutation.mutants.map((x) => x.content), ...mutation.equivalents].map((c) => sha256(c)) })}`,
       ),
-      policy: sha256(canonicalJson({ allowedPaths, readablePaths, policy, timeoutSeconds, evaluationTimeoutSeconds })),
+      policy: sha256(canonicalJson({ allowedPaths, readablePaths, policy, timeoutSeconds, evaluationTimeoutSeconds, ...(agentContext === undefined ? {} : { agentContext }) })),
     },
     gitCommit: null,
   };
@@ -200,5 +218,6 @@ export async function loadScenario(benchmarksDir: string, scenarioId: string): P
     evaluationTimeoutSeconds,
     policy: policy as unknown as ScenarioPolicy,
     ...(mutation === undefined ? {} : { mutation }),
+    ...(agentContext === undefined ? {} : { agentContext }),
   };
 }
