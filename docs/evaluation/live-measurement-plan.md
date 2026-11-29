@@ -92,3 +92,11 @@ node dist/cli/index.js report --latest --report-format html
 - 出力の「By benchmark」と、レポートの「課題ごとの結果」で、合否・時間・クレジットを B01 と比べる。
 - Custom Instructions が読み込まれていれば、B05 は入力トークン（＝クレジット）が増える一方、作業時間や試行錯誤が減る可能性がある。逆の結果も「分かったこと」として扱う。
 
+
+## 5. デモ録画の手順（2026-11-29、20 分版スライドの 11〜15 分）
+準備：Docker Desktop を起動、PowerShell の文字を大きく、`cd C:\Project\GitHub\_Original\agentmeter`、`node dist/cli/index.js doctor --adapter mock`（録画しない）。
+1. モデルと単価（約 30 秒）：`node dist/cli/index.js models --adapter copilot --pricing`
+2. 1 モデルに宿題を解かせる（約 1 分）：`node dist/cli/index.js run --benchmark B01 --model claude-haiku-5.5 --adapter copilot --accept-risk --require-usage`
+3. Instructions / Skill の比較（5〜8 分、編集で早送り）：`node dist/cli/index.js compare --benchmark B01,B05,B06 --model gpt-6.2-sol --model claude-haiku-5.5 --trials 1 --require-usage --budget nano_aiu:30000000000 --adapter copilot --accept-risk`
+4. レポート（約 1 分）：`node dist/cli/index.js report --latest --report-format html --open` →「まとめ」のカード →「課題ごとの結果」→ English 切替
+当日のライブは 1・2 のみ、3・4 は録画。録画後に `npm run scan:secrets`。
