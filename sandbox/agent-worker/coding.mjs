@@ -26,9 +26,12 @@ export const AVAILABLE_TOOLS = FILE_TOOL_NAMES.map((n) => `builtin:${n}`);
 export const MODEL_SPECIFIC_WRITE_TOOLS = ['apply_patch', 'str_replace_editor'];
 
 /** Chooses the enabled tools from the runtime's built-in list (falls back to the static list). */
-export function selectFileTools(builtinNames) {
+export function selectFileTools(builtinNames, options = {}) {
   if (!Array.isArray(builtinNames) || builtinNames.length === 0) return AVAILABLE_TOOLS;
   const names = new Set([...builtinNames.filter((n) => FILE_TOOL_NAMES.includes(n)), ...MODEL_SPECIFIC_WRITE_TOOLS]);
+  // Skills are offered to the model through the built-in `skill` tool (B06 only). It loads SKILL.md
+  // content; shell stays excluded, so a skill cannot run scripts.
+  if (options.skills === true && builtinNames.includes('skill')) names.add('skill');
   return [...names].map((n) => `builtin:${n}`);
 }
 export const EXCLUDED_TOOLS = ['builtin:bash', 'builtin:powershell', 'builtin:web_fetch', 'builtin:create', 'mcp:*'];

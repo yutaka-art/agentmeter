@@ -80,3 +80,9 @@ benchmark-engine.md（ADR 036〜047 の範囲）、scenario-design.md（ADR 048�
 | E-35 | パス規則の例外：先頭の `.github/` ディレクトリだけ、ドット始まりを許可（host の安全パス、schema の safeRelativePath、worker の workspace 判定・書き出し）。それ以外のドット始まりは従来どおり拒否。`.github` 配下は allowedPaths に入れられない（loader で拒否）ため、AI は読めるが書き換えられない | Custom Instructions / Skills の標準の置き場所が `.github/`。例外を 1 つに限定 | Owner 指示 |
 
 未確認：SDK が実際に instructions / skills を読み込んだことは live でのみ確認できる（入力トークン数の増加で間接確認）。Owner の live 実行で確認する。
+
+2026-11-29 live 確認（exp-20261129044509-multi-fd7355、gpt-6.2-sol / claude-haiku-5.5、各 1 回、6 試行すべて合格）：
+- B05：最初の呼び出しの入力トークンが B01 より gpt +130、haiku +199 増加 → Custom Instructions は読み込まれている。
+- B06：入力トークンの差は −3 / +1 で、Skill は読み込まれていなかった。原因は、使えるツールを file 系に絞っていたため、Skill を呼び出す built-in の `skill` ツールがモデルに提示されていなかったこと。
+| E-36 | skills を有効にする課題（B06）だけ、runtime の built-in `skill` ツールを使えるツールに追加する。shell・web_fetch・task などは引き続き除外 | Skill はモデルが `skill` ツールで呼び出す仕組み。ほかの条件は変えない | 提案（2026-11-29） |
+

@@ -283,7 +283,7 @@ async function coding(sdk, token, request) {
     } catch {
       builtin = [];
     }
-    const availableTools = selectFileTools(builtin);
+    const availableTools = selectFileTools(builtin, { skills: request.agentContext?.skills === true });
     result.builtinTools = builtin;
     result.availableTools = availableTools;
     result.events.push({ at: new Date().toISOString(), type: 'agentmeter.tools', data: { builtinTools: builtin, availableTools } });
