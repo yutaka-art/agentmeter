@@ -25,3 +25,19 @@ docs/security/release-checklist.md の各項目について、現状と残作業
 1. 12/18 は**非公開のままローカルデモ + 実測結果**で登壇する（公開は登壇後に判断）。
 2. 登壇前にやる価値があるもの：private repo への push と CI 実走（項目 2・3・6 が進み、「全 OS で自動テストしている」と言える）、項目 7 の文書類の起案。
 3. 登壇後：公開範囲（npm か GitHub のみか）を決めてから項目 7・8 を仕上げ、Owner GO。
+
+## 公開判断（2026-11-30、Owner）
+Owner が「今すぐ公開して OK」と明示（公開 GO、項目 10）。あわせて次を承認した。
+
+| 項目 | 決定 |
+|---|---|
+| 1 残存リスク | 上表の既知の残存リスク（SDK 子プロセス環境の PAT、ECH 時の SNI 検査、allowlist 内ホストへの送出、B01〜B03 の同一プロセス内 runner 改変、ベースイメージの OS 脆弱性）を public preview として**受容**。SECURITY.md に明記 |
+| 3 対応 OS | Windows（Docker Desktop）と Linux を実測済みとして案内。macOS は unit・pack・install のみ CI 確認、実 Docker は未実測と明記 |
+| 5 PoC 原始データ | 照合済み範囲（log-01 の集計値と live per-call）のみを根拠とし、未取得分は STATUS の Provenance に記載のまま |
+| 6 スキャン基準 | CI でイメージの HIGH / CRITICAL のうち**修正版があるもの**を失敗扱い（`--ignore-unfixed --exit-code 1`）。修正版のないものは報告のみ。`npm audit --omit=dev --audit-level=high` も失敗扱いに変更 |
+| 7 公開名 | `@yutaka-art/agentmeter`（コマンド名 `agentmeter`） |
+| 8 npm 公開 | `private` を外し、`publishConfig`（public、provenance）と `repository` を追加。初回は npm に該当パッケージが存在しないため、trusted publishing の設定前に Owner が自分の npm アカウントで手動公開するか、npmjs.com で trusted publisher を先に登録する。`npm-publish` environment の承認者は Owner |
+
+実施（2026-11-30）：
+- Git 履歴（origin の全ブランチ）を秘密情報の形式で検査：検出はテスト用のダミー値のみ。作者メールはすべて noreply。
+- GitHub リポジトリを public 化。secret scanning、push protection、非公開の脆弱性報告を有効化。

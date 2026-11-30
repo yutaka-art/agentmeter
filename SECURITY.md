@@ -25,7 +25,7 @@ We aim to acknowledge reports within 7 days. There is no bug bounty.
 | Credentials | PAT read from a hidden prompt only, passed to the worker over stdin, never in arguments, env, images, logs or results | `docker-agent-worker`, `npm run scan:secrets` |
 | Cleanup | Every container is killed, removed and verified absent; if that cannot be verified, the run halts (fail closed) | `execution-guard`, `docker-e2e` |
 
-Known residual risks (accepted for pre-release, see [docs/development/release-readiness.md](docs/development/release-readiness.md)):
+Known residual risks (accepted by the Owner for the public preview on 2026-11-30, see [docs/development/release-readiness.md](docs/development/release-readiness.md)):
 the PAT is visible in the environment of SDK child processes inside the worker container while it runs;
 traffic to allowlisted hosts cannot be inspected (TLS); test-runner tampering inside the same process is mitigated,
 not eliminated, for B01–B03.

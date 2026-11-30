@@ -1,9 +1,9 @@
 # Changelog
 
 All notable changes are recorded here. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
-versions follow [Semantic Versioning](https://semver.org/). AgentMeter is pre-release and not published.
+versions follow [Semantic Versioning](https://semver.org/). AgentMeter is a public preview (0.x).
 
-## [Unreleased] — 0.2.0
+## [0.2.0] — 2026-11-30
 
 The npm package ships `dist`, `benchmarks`, `schemas`, `sandbox`, `templates`, README, LICENSE and
 THIRD_PARTY_NOTICES (the design's pack allowlist); this changelog and SECURITY.md live in the repository.

@@ -3,7 +3,7 @@
 AgentMeter は、GitHub Copilot の複数モデルに**同じ課題を同じ条件で**解かせ、成功率・利用量（コスト）・時間を並べて比べるためのローカル CLI です。
 合否は AI の自己申告ではなく、隔離された評価コンテナの隠しテストで判定します。総合ランキングは付けません。
 
-> 非公式ツールです（GitHub / Microsoft とは無関係）。pre-release で、まだ公開していません。
+> 非公式ツールです（GitHub / Microsoft とは無関係）。public preview（v0.2.0）です。
 
 ## 1. 準備
 | 必要なもの | 確認方法 |
@@ -20,6 +20,15 @@ npm run build:evaluator      # 採点用コンテナ（ネットワークなし�
 node dist/cli/index.js doctor --adapter mock
 ```
 `doctor` の項目がすべて ok なら準備完了です。以下 `agentmeter` は `node dist/cli/index.js` と読み替えてください。
+
+clone せずに npm からインストールする場合（コンテナの元ファイルはパッケージの `sandbox/` に入っています）：
+```sh
+npm install -g @yutaka-art/agentmeter
+cd "$(npm root -g)/@yutaka-art/agentmeter"
+docker build --pull=false -t agentmeter-agent-worker:0.2.0-dev sandbox/agent-worker
+docker build --pull=false -t agentmeter-evaluator:0.2.0-dev sandbox/evaluator-image
+agentmeter doctor --adapter mock
+```
 
 ## 2. まず推論なしで試す
 ```sh

@@ -11,12 +11,17 @@ interface PackageJson {
   type?: string;
   bin?: Record<string, string>;
   files?: string[];
+  repository?: { type: string; url: string };
+  publishConfig?: { access?: string; provenance?: boolean };
 }
 
-it('VERSION matches package.json and package stays private', async () => {
+it('VERSION matches package.json and the package is publishable only as approved', async () => {
   const pkg = JSON.parse(await readFile(resolve(REPO_ROOT, 'package.json'), 'utf8')) as PackageJson;
   assert.equal(pkg.version, VERSION);
-  assert.equal(pkg.private, true, 'public release is not approved; package must remain private');
+  // Public release approved by the Owner on 2026-11-30 (docs/development/release-readiness.md).
+  assert.equal(pkg.private, undefined, 'the package is published; do not mark it private');
+  assert.deepEqual(pkg.publishConfig, { access: 'public', provenance: true }, 'publish only with provenance');
+  assert.equal(pkg.repository?.url, 'git+https://github.com/yutaka-art/agentmeter.git', 'provenance needs the source repository');
   assert.equal(pkg.type, 'module');
   assert.deepEqual(pkg.bin, { agentmeter: 'dist/cli/index.js' });
   assert.deepEqual(pkg.files, ['dist', 'benchmarks', 'schemas', 'sandbox', 'templates', 'THIRD_PARTY_NOTICES.md'], 'only the design pack allowlist (README / licenses are added by npm or listed) may be packed');

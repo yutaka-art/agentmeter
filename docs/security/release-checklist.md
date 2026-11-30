@@ -1,4 +1,6 @@
-# Release Gate — 一般公開は未承認
+# Release Gate
+
+> 2026-11-30：Owner が公開 GO（GitHub リポジトリの public 化と npm 公開）。判断と根拠は [release-readiness.md](../development/release-readiness.md) の「公開判断」。
 
 以下を満たしたとOwnerが確認するまでnpm publish/public repo/live codingの公開機能を承認しない。開発GOと公開GOは別。
 

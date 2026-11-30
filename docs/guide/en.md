@@ -4,7 +4,7 @@ AgentMeter is a local CLI that gives several GitHub Copilot models **the same ta
 and puts their success rate, usage (cost) and time side by side. Pass / fail is decided by hidden tests in an
 isolated evaluator container, never by the AI itself. It does not produce an overall ranking.
 
-> Unofficial tool, not affiliated with GitHub or Microsoft. Pre-release and not published.
+> Unofficial tool, not affiliated with GitHub or Microsoft. Public preview (v0.2.0).
 
 ## 1. Setup
 | Requirement | Check |
@@ -21,6 +21,15 @@ npm run build:evaluator      # grading container (no network)
 node dist/cli/index.js doctor --adapter mock
 ```
 When every `doctor` check is ok you are ready. Below, `agentmeter` means `node dist/cli/index.js`.
+
+Installing from npm instead of cloning (the package ships the container sources under `sandbox/`):
+```sh
+npm install -g @yutaka-art/agentmeter
+cd "$(npm root -g)/@yutaka-art/agentmeter"
+docker build --pull=false -t agentmeter-agent-worker:0.2.0-dev sandbox/agent-worker
+docker build --pull=false -t agentmeter-evaluator:0.2.0-dev sandbox/evaluator-image
+agentmeter doctor --adapter mock
+```
 
 ## 2. Try it without inference
 ```sh

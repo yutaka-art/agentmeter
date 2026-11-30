@@ -1,9 +1,20 @@
 {
   "name": "@yutaka-art/agentmeter",
   "version": "0.2.0",
-  "private": true,
   "description": "Measure and compare GitHub Copilot models under identical, transparent conditions (unofficial, pre-release).",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yutaka-art/agentmeter.git"
+  },
+  "homepage": "https://github.com/yutaka-art/agentmeter#readme",
+  "bugs": {
+    "url": "https://github.com/yutaka-art/agentmeter/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "type": "module",
   "bin": {
     "agentmeter": "dist/cli/index.js"
