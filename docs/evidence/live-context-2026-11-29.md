@@ -30,3 +30,20 @@ observed model = requested, containers verified removed. One trial each: differe
 - B06: first-call input +259 / +442 → the skill catalog is offered; gpt-6.2-sol invoked the `skill` tool, haiku did not.
 - B06 cost: gpt +57 %, haiku +46 % against B01 in the same run. Pass/fail unchanged on this easy task.
 - B01 varied between runs (gpt 1.04 → 1.15 AIU, 4 → 5 calls): run-to-run variance is real; use ≥ 3 trials for claims.
+
+## Runs 3–4 and aggregate (2026-11-29 12:29 / 2026-11-30 00:16, commit after 5517a11)
+Experiments exp-20261129122914-multi-63aed5 and exp-20261130001614-multi-3d1e74 (B01 / B05 / B06, same two models),
+all trials passed. Aggregate over the valid runs (B01: 4 runs, B05: runs 1, 3, 4, B06: runs 2, 3, 4):
+
+| Model | Benchmark | Passed | Median agent s | Mean credits (min–max) | Mean first-call input | `skill` used |
+|---|---|---|---|---|---|---|
+| gpt-6.2-sol | B01 | 4/4 | 14.1 | 1.207 (1.037–1.528) | 4,127 | – |
+| gpt-6.2-sol | B05 | 3/3 | 13.6 | 1.420 (1.098–1.584) | 4,260 | – |
+| gpt-6.2-sol | B06 | 3/3 | 15.1 | 1.756 (1.714–1.807) | 4,383 | 3/3 |
+| claude-haiku-5.5 | B01 | 4/4 | 13.1 | 0.128 (0.119–0.153) | 6,459 | – |
+| claude-haiku-5.5 | B05 | 3/3 | 12.3 | 0.115 (0.111–0.119) | 6,660 | – |
+| claude-haiku-5.5 | B06 | 3/3 | 13.1 | 0.167 (0.163–0.175) | 6,904 | 0/3 |
+
+Reading: on this easy task neither custom instructions nor the skill changed pass/fail or time much; the skill raised
+cost for both models (gpt +45 %, haiku +30 %); custom instructions lowered haiku's cost (−10 %) and moved gpt's within a
+wide range (+18 % on average). gpt-6.2-sol invoked the skill every time, claude-haiku-5.5 never did.
