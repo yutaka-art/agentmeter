@@ -42,3 +42,4 @@ Owner が「今すぐ公開して OK」と明示（公開 GO、項目 10）。�
 - Git 履歴（origin の全ブランチ）を秘密情報の形式で検査：検出はテスト用のダミー値のみ。作者メールはすべて noreply。
 - GitHub リポジトリを public 化。secret scanning、push protection、非公開の脆弱性報告を有効化。
 - 新しいスキャン基準で CI が 6 件（HIGH、Debian 12 の PAM・zstd・zlib、修正版あり）を検出したため、両イメージの Dockerfile でこれらのパッケージだけを更新（ベースイメージの digest は据え置き）。12/18 用の本番計測（同日）は更新前のローカルイメージで実行しており、変更は OS ライブラリのみで計測対象のコードには影響しない。
+- 2026-11-30：Owner が自分の npm アカウント（2 段階認証あり）で `@yutaka-art/agentmeter@0.2.0` を手動公開（`--provenance=false`、初回のため）。公開物の shasum `3d2daf9d…` はローカルで検証した tarball と一致し、新しいフォルダへのインストールと `--version` / `benchmarks` の動作を確認。次回以降は trusted publishing（release.yml、`npm-publish` environment）で provenance 付きで公開する。
