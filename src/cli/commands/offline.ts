@@ -108,6 +108,20 @@ function openFile(path: string): void {
 }
 
 /** `report --latest|--experiment ID [--report-format html|json|csv] [--shareable] [--open]` — offline. */
+/** Labels for scenarios that add agent context (B05 custom instructions, B06 skill), for the report. */
+async function scenarioConditions(ctx: CliContext): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  const ids = (await readdir(ctx.paths.benchmarks)).filter((n) => /^B[0-9]{2}$/.test(n));
+  for (const id of ids) {
+    const s = await loadScenario(ctx.paths.benchmarks, id).catch(() => null);
+    const c = s?.agentContext;
+    if (c === undefined) continue;
+    const parts = [c.customInstructions ? 'Custom Instructions' : null, c.skills ? 'Skill' : null].filter((x): x is string => x !== null);
+    if (parts.length > 0) out[id] = `+ ${parts.join(' + ')}`;
+  }
+  return out;
+}
+
 /** Combined HTML report over several experiments (`--experiment A --experiment B …` or `--last N`). */
 async function combinedReport(values: Record<string, unknown>, ids: readonly string[], format: string, ctx: CliContext): Promise<number> {
   const out = outputOptions(values);
@@ -126,7 +140,7 @@ async function combinedReport(values: Record<string, unknown>, ids: readonly str
       return ExitCode.Unverified;
     }
     const cost = analyzeCost(loaded.records, generatedAt);
-    parts.push(buildViewModel(loaded.records, summarizeExperiment(loaded.records, generatedAt, cost), cost, { shareable: values.shareable === true, generatedAt }));
+    parts.push(buildViewModel(loaded.records, summarizeExperiment(loaded.records, generatedAt, cost), cost, { shareable: values.shareable === true, generatedAt, conditions: await scenarioConditions(ctx) }));
   }
   const html = renderHtmlReport(combineViewModels(parts, generatedAt), await loadDashboardAssets(ctx.paths.templates));
   const target = selected[selected.length - 1] as string;
@@ -165,7 +179,7 @@ export async function reportCommand(args: readonly string[], ctx: CliContext): P
   }
   if (format === 'html') {
     if (cost === null || records === null) throw new UsageError('analysis unavailable');
-    const model = buildViewModel(records, summary, cost, { shareable: values.shareable === true, generatedAt: ctx.now() });
+    const model = buildViewModel(records, summary, cost, { shareable: values.shareable === true, generatedAt: ctx.now(), conditions: await scenarioConditions(ctx) });
     const html = renderHtmlReport(model, await loadDashboardAssets(ctx.paths.templates));
     const repo = await openRepository(ctx, str(values, 'results-dir'));
     await repo.writeReport(experimentId, 'report.html', html);

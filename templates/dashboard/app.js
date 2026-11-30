@@ -225,7 +225,7 @@
             tableOf(
               tt.byTaskHead,
               o.matrix.map((c) => [
-                `${c.scenarioId} ${(CATEGORY[lang][(o.scenarios.find((s) => s.scenarioId === c.scenarioId) || {}).category] || '')}`.trim(),
+                (() => { const s = o.scenarios.find((x) => x.scenarioId === c.scenarioId) || {}; return `${c.scenarioId} ${CATEGORY[lang][s.category] || ''}${s.condition ? ` ${s.condition}` : ''}`.trim(); })(),
                 c.modelId,
                 c.eligible === 0 ? tt.noEligible : tt.times(c.passed, c.eligible),
                 c.medianAgentSeconds === null ? tt.none : tt.seconds(c.medianAgentSeconds),

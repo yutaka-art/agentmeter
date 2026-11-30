@@ -22,7 +22,8 @@ export interface ReportOverview {
   /** True unless the data comes from live Copilot runs. */
   readonly sampleData: boolean;
   readonly origin: string;
-  readonly scenarios: readonly { readonly scenarioId: string; readonly category: string }[];
+  /** `condition` names extra agent context (custom instructions / skills) when the scenario adds it. */
+  readonly scenarios: readonly { readonly scenarioId: string; readonly category: string; readonly condition: string | null }[];
   readonly trialsPerModel: number;
   readonly smallSample: boolean;
   readonly models: readonly {
@@ -169,7 +170,7 @@ const argExtreme = <T>(items: readonly T[], value: (t: T) => number | bigint | n
   return items.filter((_, i) => defined[i] === target).map(name);
 };
 
-function overview(records: ExperimentRecords, summary: ExperimentSummary, cost: CostAnalysis): ReportOverview {
+function overview(records: ExperimentRecords, summary: ExperimentSummary, cost: CostAnalysis, conditions: Readonly<Record<string, string>>): ReportOverview {
   const configs = summary.configurations;
   const matrix = scenarioMatrix(records, cost);
   // Trials per model and benchmark (a multi-benchmark plan repeats each benchmark this many times).
@@ -193,7 +194,7 @@ function overview(records: ExperimentRecords, summary: ExperimentSummary, cost: 
   return {
     sampleData: records.manifest.origin !== 'live',
     origin: records.manifest.origin,
-    scenarios: records.scenarios.scenarios.map((s) => ({ scenarioId: s.scenarioId, category: s.category })),
+    scenarios: records.scenarios.scenarios.map((s) => ({ scenarioId: s.scenarioId, category: s.category, condition: conditions[s.scenarioId] ?? null })),
     trialsPerModel,
     smallSample: trialsPerModel < 5,
     models,
@@ -354,7 +355,7 @@ function findings(records: ExperimentRecords, summary: ExperimentSummary, cost: 
   return out;
 }
 
-export function buildViewModel(records: ExperimentRecords, summary: ExperimentSummary, cost: CostAnalysis, options: { readonly shareable: boolean; readonly generatedAt: string }): ReportViewModel {
+export function buildViewModel(records: ExperimentRecords, summary: ExperimentSummary, cost: CostAnalysis, options: { readonly shareable: boolean; readonly generatedAt: string; readonly conditions?: Readonly<Record<string, string>> }): ReportViewModel {
   const { shareable } = options;
   const reasonText = (r: string | null) => (r === null ? null : shareable ? null : sanitizeText(r, 200));
   const plannedOf = (id: string) => records.plan.trials.find((t) => t.trialId === id);
@@ -362,7 +363,7 @@ export function buildViewModel(records: ExperimentRecords, summary: ExperimentSu
   return {
     generatedAt: options.generatedAt,
     shareable,
-    overview: overview(records, summary, cost),
+    overview: overview(records, summary, cost, options.conditions ?? {}),
     experiment: {
       experimentId: manifest.experimentId,
       origin: manifest.origin,
