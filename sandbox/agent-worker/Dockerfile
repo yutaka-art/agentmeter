@@ -3,6 +3,10 @@
 # No credential is ever passed as a build arg, env or file; runtime input arrives on stdin.
 FROM node@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
 
+# Release gate (2026-11-30): upgrade Debian packages with fixed HIGH findings (PAM, zstd, zlib)
+# instead of moving the pinned base image. CI fails if a fixable HIGH / CRITICAL finding remains.
+RUN apt-get update  && apt-get install -y --no-install-recommends --only-upgrade libpam-modules libpam-modules-bin libpam-runtime libpam0g libzstd1 zlib1g  && rm -rf /var/lib/apt/lists/*
+
 # IMP-048: CA certificates and OpenSSL are required for SDK authentication (STEP 05-01 finding).
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates openssl \

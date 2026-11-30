@@ -3,6 +3,10 @@
 # has network none, no credentials, a read-only root and runs as a non-root user.
 FROM node@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
 
+# Release gate (2026-11-30): upgrade Debian packages with fixed HIGH findings (PAM, zstd, zlib)
+# instead of moving the pinned base image. CI fails if a fixable HIGH / CRITICAL finding remains.
+RUN apt-get update  && apt-get install -y --no-install-recommends --only-upgrade libpam-modules libpam-modules-bin libpam-runtime libpam0g libzstd1 zlib1g  && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /opt/agentmeter-evaluator
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
