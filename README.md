@@ -1,6 +1,6 @@
 # AgentMeter
 
-> **Status: public preview (v0.2.0).** ソースは GitHub で公開（2026-11-30）。npm パッケージは `@yutaka-art/agentmeter`（公開手順は [release-readiness](docs/development/release-readiness.md)）。
+> **Status: public preview (v0.2.0).** ソースは GitHub で公開（2026-11-30）。npm パッケージは `@yutaka-art/agentmeter`（`npm install -g @yutaka-art/agentmeter`、手順は [利用ガイド](docs/guide/ja.md)）。
 > 非公式OSS（GitHub / Microsoft とは無関係）。MITライセンス（Copyright yutaka-art）。
 
 ## 日本語
